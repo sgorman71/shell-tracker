@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0d1b2a" />
   <title>Shell Tracker — 12-Gauge Ammo Log</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d9ff63'/%3E%3Cpath d='M17 35c0-9 7-16 15-16s15 7 15 16' fill='none' stroke='%230d1b2a' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='36' r='5' fill='%230d1b2a'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" href="assets/shell-tracker-logo.png" />
   <style>
     :root { --ink:#0d1b2a; --nav:#0d1b2a; --muted:#64748b; --line:#dbe5ea; --row-line:#edf1f3; --paper:#f5f8f7; --card:#fff; --lime:#9fc8d5; --orange:#ff8b5e; --blue:#2f6d8b; --red:#c94b53; --shadow:0 18px 45px rgba(13,27,42,.08); }
     body.dark { --ink:#ecf4f5; --nav:#07111c; --muted:#a8b9c4; --line:#294456; --row-line:#203847; --paper:#08131f; --card:#102233; --blue:#79c9e3; --shadow:0 18px 45px rgba(0,0,0,.22); }
@@ -16,7 +16,8 @@
     .shell { min-height:100vh; display:grid; grid-template-columns:250px 1fr; }
     aside { background:var(--nav); color:#fff; padding:27px 18px; display:flex; flex-direction:column; gap:34px; }
     .brand { display:flex; align-items:center; gap:12px; padding:0 10px; }
-    .mark { width:37px; height:37px; border-radius:11px; display:grid; place-items:center; background:var(--lime); color:#0d1b2a; font-weight:900; font-size:19px; }
+    .mark { width:46px; height:46px; display:grid; place-items:center; flex:0 0 46px; }
+    .mark img { display:block; width:46px; height:46px; object-fit:contain; }
     .brand strong { letter-spacing:-.03em; font-size:18px; }
     .brand small { display:block; color:#99a8b5; font-size:10px; letter-spacing:.14em; text-transform:uppercase; margin-top:2px; }
     nav { display:grid; gap:5px; }
@@ -115,7 +116,7 @@
 <body>
   <div class="shell">
     <aside>
-      <div class="brand"><div class="mark">S</div><div><strong>Shell Tracker</strong><small>Shell consumption and analysis</small></div></div>
+      <div class="brand"><div class="mark"><img src="assets/shell-tracker-logo.png" alt="Three shotgun shells" /></div><div><strong>Shell Tracker</strong><small>Shell consumption and analysis</small></div></div>
       <nav>
         <button class="active" data-view="overview"><span class="nav-icon">◈</span>Overview</button>
         <button data-view="purchases"><span class="nav-icon">▣</span>Purchases</button>
