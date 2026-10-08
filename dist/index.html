@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0d1b2a" />
-  <title>Clay Count — Shot Tracker</title>
+  <title>Shell Tracker — 12-Gauge Ammo Log</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d9ff63'/%3E%3Cpath d='M17 35c0-9 7-16 15-16s15 7 15 16' fill='none' stroke='%230d1b2a' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='36' r='5' fill='%230d1b2a'/%3E%3C/svg%3E" />
   <style>
     :root { --ink:#0d1b2a; --nav:#0d1b2a; --muted:#64748b; --line:#dbe5ea; --row-line:#edf1f3; --paper:#f5f8f7; --card:#fff; --lime:#9fc8d5; --orange:#ff8b5e; --blue:#2f6d8b; --red:#c94b53; --shadow:0 18px 45px rgba(13,27,42,.08); }
@@ -66,6 +66,12 @@
     .chart:before { content:'spend'; position:absolute; left:0; top:0; text-transform:uppercase; letter-spacing:.1em; font-size:10px; color:#9aa7b0; }
     .bar { flex:1; min-width:8px; background:linear-gradient(180deg,var(--orange),#ffc291); border-radius:6px 6px 2px 2px; position:relative; min-height:4px; }
     .bar span { position:absolute; top:100%; left:50%; transform:translateX(-50%); color:#8b98a1; font-size:10px; margin-top:7px; white-space:nowrap; }
+    .line-chart { height:230px; padding-top:5px; }
+    .line-chart svg { width:100%; height:230px; display:block; overflow:visible; }
+    .line-chart .grid-line { stroke:var(--row-line); stroke-width:1; }
+    .line-chart .axis-label { fill:var(--muted); font-size:10px; }
+    .line-chart .data-line { fill:none; stroke:var(--blue); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+    .line-chart .data-dot { fill:var(--orange); stroke:var(--card); stroke-width:3; }
     .progress { height:8px; background:#e9eff1; border-radius:99px; overflow:hidden; }
     .progress i { display:block; height:100%; background:var(--lime); border-radius:99px; }
     .stack { display:grid; gap:16px; }
@@ -98,7 +104,7 @@
 <body>
   <div class="shell">
     <aside>
-      <div class="brand"><div class="mark">C</div><div><strong>Clay Count</strong><small>12-gauge shot tracker</small></div></div>
+      <div class="brand"><div class="mark">S</div><div><strong>Shell Tracker</strong><small>12-gauge shot tracker</small></div></div>
       <nav>
         <button class="active" data-view="overview"><span class="nav-icon">◈</span>Overview</button>
         <button data-view="purchases"><span class="nav-icon">▣</span>Purchases</button>
@@ -108,11 +114,11 @@
     <main>
       <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false">☾ Dark mode</button>
       <section class="section active" id="overview">
-        <div class="topline"><div><div class="eyebrow">Your ammo log</div><h1>Know every shell.</h1><p class="sub">Track what you buy, what it costs, and how many rounds you’ve consumed.</p></div><div class="actions"><button class="btn btn-quiet" id="exportBtn">Export data</button><button class="btn btn-lime" data-modal="purchase">＋ Add purchase</button></div></div>
+        <div class="topline"><div><div class="eyebrow">Your ammo log</div><p class="sub">Track what you buy, what it costs, and how many rounds you’ve consumed.</p></div><div class="actions"><button class="btn btn-quiet" id="exportBtn">Export data</button><button class="btn btn-lime" data-modal="purchase">＋ Add purchase</button></div></div>
         <div class="metrics" id="metrics"></div>
         <div class="grid">
-          <div class="stack"><div class="card"><div class="card-head"><div><h2>Spend over time</h2><p>Purchase cost by month</p></div><span class="pill" id="avgCostPill">No purchases yet</span></div><div class="chart" id="spendChart"></div></div><div class="card"><div class="card-head"><div><h2>Recent purchases</h2><p>All purchased rounds are counted as consumed</p></div><button class="btn btn-quiet" data-view="purchases">View all</button></div><div id="activity"></div></div></div>
-          <div class="stack"><div class="card"><div class="card-head"><div><h2>Consumption pace</h2><p>Estimated from your purchase history</p></div></div><div id="consumptionPace"></div></div><div class="card"><div class="card-head"><div><h2>Load mix</h2><p>Consumed rounds by load</p></div></div><div id="loadMix"></div></div></div>
+          <div class="stack"><div class="card"><div class="card-head"><div><h2>Spend over time</h2><p>Purchase cost by month</p></div><span class="pill" id="avgCostPill">No purchases yet</span></div><div class="chart" id="spendChart"></div></div><div class="card"><div class="card-head"><div><h2>Rounds consumed per week</h2><p>All purchased rounds counted at purchase date</p></div></div><div class="line-chart" id="weeklyChart"></div></div><div class="card"><div class="card-head"><div><h2>Recent purchases</h2><p>All purchased rounds are counted as consumed</p></div><button class="btn btn-quiet" data-view="purchases">View all</button></div><div id="activity"></div></div></div>
+          <div class="stack"><div class="card"><div class="card-head"><div><h2>Cost per round over time</h2><p>Unit cost for each purchase</p></div></div><div class="line-chart" id="costChart"></div></div><div class="card"><div class="card-head"><div><h2>Consumption pace</h2><p>Estimated from your purchase history</p></div></div><div id="consumptionPace"></div></div><div class="card"><div class="card-head"><div><h2>Load mix</h2><p>Consumed rounds by load</p></div></div><div id="loadMix"></div></div></div>
         </div>
       </section>
       <section class="section" id="purchases"><div class="topline"><div><div class="eyebrow">Inventory & pricing</div><h1>Purchases</h1><p class="sub">Capture the load details once; the tracker handles unit cost and inventory.</p></div><div class="actions"><button class="btn btn-quiet" id="importBtn">Import data</button><button class="btn btn-lime" data-modal="purchase">＋ Add purchase</button><input type="file" id="importFile" accept="application/json" hidden /></div></div><div class="card"><div class="table-wrap" id="purchaseTable"></div></div></section>
@@ -129,6 +135,9 @@
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(n)||0);
     const dateFmt=s=>s?new Date(s+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';
+    const shortDate=s=>s?new Date(s+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—';
+    function lineSvg(points,formatValue){if(!points.length)return '<div class="empty"><strong>No chart data yet</strong>Add dated purchases to see the trend.</div>';const w=520,h=220,p={l:48,r:18,t:18,b:34},vals=points.map(x=>Number(x.value)||0),min=Math.min(...vals),max=Math.max(...vals),range=max-min||1,x=i=>p.l+(points.length===1?(w-p.l-p.r)/2:i*(w-p.l-p.r)/(points.length-1)),y=v=>p.t+(max-v)*(h-p.t-p.b)/range,grid=[0,.5,1].map(t=>max-(range*t));const poly=points.map((d,i)=>`${x(i)},${y(d.value)}`).join(' ');return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Trend line chart"><line class="grid-line" x1="${p.l}" x2="${w-p.r}" y1="${y(grid[0])}" y2="${y(grid[0])}"/><line class="grid-line" x1="${p.l}" x2="${w-p.r}" y1="${y(grid[1])}" y2="${y(grid[1])}"/><line class="grid-line" x1="${p.l}" x2="${w-p.r}" y1="${y(grid[2])}" y2="${y(grid[2])}"/><text class="axis-label" x="0" y="${y(grid[0])+4}">${esc(formatValue(grid[0]))}</text><text class="axis-label" x="0" y="${y(grid[2])+4}">${esc(formatValue(grid[2]))}</text><polyline class="data-line" points="${poly}"/>${points.map((d,i)=>`<circle class="data-dot" cx="${x(i)}" cy="${y(d.value)}" r="4"/><text class="axis-label" text-anchor="${i===0?'start':i===points.length-1?'end':'middle'}" x="${x(i)}" y="${h-8}">${esc(d.label)}</text>`).join('')}</svg>`}
+    function weekKey(s){const d=new Date(s+'T12:00:00'),day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d.toISOString().slice(0,10)}
     const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
     function normalizeData(){let changed=false;data={...blank,...data,purchases:Array.isArray(data.purchases)?data.purchases:[]};data.purchases=data.purchases.map(p=>{const q={...p};const name=String(q.product||'').toLowerCase();if(name.includes('nitro')){if(q.product!=='Nitro 27'){q.product='Nitro 27';changed=true}if(!q.velocity){q.velocity=1235;changed=true}if(!q.dramEquivalent){q.dramEquivalent='HDCP';changed=true}}else if(name.includes('gun club')){if(q.product!=='Gun Club Target'){q.product='Gun Club Target';changed=true}if(!q.velocity){q.velocity=1145;changed=true}if(!q.dramEquivalent){q.dramEquivalent='2¾';changed=true}}if(!q.packageUnit){q.packageUnit='case';changed=true}if(!q.roundsPerPackage){q.roundsPerPackage=250;changed=true}if(!q.packageQuantity){q.packageQuantity=Math.round(Number(q.quantity||0)/Number(q.roundsPerPackage));changed=true}return q});if(changed)save()}
     function applyTheme(theme){document.body.classList.toggle('dark',theme==='dark');const b=document.getElementById('themeToggle');if(b){b.textContent=theme==='dark'?'☀ Light mode':'☾ Dark mode';b.setAttribute('aria-pressed',theme==='dark');}localStorage.setItem(THEME_KEY,theme)}
@@ -143,6 +152,8 @@
       document.getElementById('avgCostPill').textContent=consumed?money(spent/consumed)+' / shell avg':'No purchases yet';
       const spendByMonth={}; data.purchases.forEach(p=>{const k=(p.date||'').slice(0,7)||'Undated';spendByMonth[k]=(spendByMonth[k]||0)+Number(p.total||0)});const keys=Object.keys(spendByMonth).sort().slice(-6), max=Math.max(...keys.map(k=>spendByMonth[k]),1);
       document.getElementById('spendChart').innerHTML=keys.length?keys.map(k=>`<div class="bar" style="height:${Math.max(4,spendByMonth[k]/max*145)}px"><span>${k==='Undated'?'—':new Date(k+'-15').toLocaleDateString('en-US',{month:'short'})}</span></div>`).join(''):'<div class="empty" style="width:100%;align-self:center"><strong>No spend data yet</strong>Add a purchase to see your price trend.</div>';
+      const weekly={};data.purchases.forEach(p=>{if(p.date)weekly[weekKey(p.date)]=(weekly[weekKey(p.date)]||0)+Number(p.quantity||0)});const weeklyPoints=Object.keys(weekly).sort().map(k=>({label:shortDate(k),value:weekly[k]}));document.getElementById('weeklyChart').innerHTML=lineSvg(weeklyPoints,v=>Math.round(v).toLocaleString());
+      const costPoints=data.purchases.filter(p=>p.date&&Number(p.quantity)>0).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(p=>({label:shortDate(p.date),value:Number(p.total||0)/Number(p.quantity)}));document.getElementById('costChart').innerHTML=lineSvg(costPoints,v=>money(v));
       const events=data.purchases.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5);
       document.getElementById('activity').innerHTML=events.length?`<table><tbody>${events.map(p=>`<tr><td><b>${esc(p.brand||'Shells')} · ${Number(p.quantity).toLocaleString()} rounds</b><div class="muted">Purchase · ${dateFmt(p.date)}</div></td><td>${money(p.total)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty"><strong>No purchases yet</strong>Your purchase history will appear here.</div>';
       document.getElementById('consumptionPace').innerHTML=monthly?`<div class="big-number">${Math.round(monthly).toLocaleString()} rounds / month</div><p class="muted" style="margin-top:6px">Based on ${consumed.toLocaleString()} purchased rounds since ${dateFmt(data.purchases.map(p=>p.date).filter(Boolean).sort()[0])}. All purchased rounds are assumed consumed.</p>`:'<div class="empty"><strong>Not enough dated purchases</strong>Add purchases with dates to estimate consumption pace.</div>';
