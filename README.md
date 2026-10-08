@@ -2,7 +2,7 @@
 
 Personal 12-gauge clay-sports ammunition tracker for purchases, inventory, cost, and consumption analysis.
 
-Version: **1.0.0**
+Version: **1.1.0**
 
 ## What it does
 
@@ -107,7 +107,7 @@ docker compose down
 
 ## Versioning
 
-Releases use semantic version tags. Version 1 is tagged `v1.0.0`; see [CHANGELOG.md](CHANGELOG.md) for the release contents.
+Releases use semantic version tags. The current release is tagged `v1.1.0`; see [CHANGELOG.md](CHANGELOG.md) for the release contents.
 
 For the next release:
 
