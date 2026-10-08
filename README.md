@@ -12,6 +12,7 @@ Version: **1.1.0**
 - Shows spend by month, exact dollar values on spend bars, cost per round over time, recent purchases, and consumed load mix.
 - Supports JSON export and import for backups and migrations.
 - Includes a dark-mode interface optimized for the purchase form.
+- Creates daily SQLite and JSON backups in `/Users/seangorman/Documents/DockerBackups/shottracker`, retaining the five most recent backup dates.
 
 The application uses a small Python HTTP server with SQLite. Purchase data and inventory settings are stored in `data/shell_tracker.sqlite3`, which is mounted outside the container so every browser connecting to the same Docker service sees the same records. The browser only stores presentation preferences such as the theme.
 
@@ -39,6 +40,8 @@ Build and start the container:
 ```sh
 docker compose up -d --build
 ```
+
+The Compose stack includes a `shell-tracker-backup` companion container. It takes a backup immediately when started and then once per day. Backups are written to `/Users/seangorman/Documents/DockerBackups/shottracker` through the bind mount and are retained for five days. To use another host folder, set `SHOT_TRACKER_BACKUP_DIR` before starting Compose.
 
 Open [http://localhost:8080](http://localhost:8080).
 
