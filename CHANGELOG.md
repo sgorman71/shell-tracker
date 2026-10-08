@@ -11,6 +11,8 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+- Added a dedicated retailer field to purchase records and the Purchases table, with legacy seller/source values migrated automatically.
+
 ## [1.0.0] — 2026-10-08
 
 Initial versioned release.
