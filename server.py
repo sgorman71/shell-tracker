@@ -14,6 +14,13 @@ SEED_PATH = ROOT / "migration-backup.json"
 PORT = int(os.environ.get("PORT", "8080"))
 
 
+def normalize_purchase(purchase):
+    normalized = dict(purchase)
+    if not normalized.get("retailer") and normalized.get("source"):
+        normalized["retailer"] = normalized["source"]
+    return normalized
+
+
 def connect():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH)
@@ -35,6 +42,7 @@ def initialize():
         if not has_data and SEED_PATH.exists():
             seed = json.loads(SEED_PATH.read_text())
             for purchase in seed.get("purchases", []):
+                purchase = normalize_purchase(purchase)
                 connection.execute(
                     "INSERT OR REPLACE INTO purchases (id, payload) VALUES (?, ?)",
                     (purchase["id"], json.dumps(purchase)),
@@ -48,7 +56,7 @@ def initialize():
 def read_state():
     with connect() as connection:
         purchases = [
-            json.loads(row["payload"])
+            normalize_purchase(json.loads(row["payload"]))
             for row in connection.execute(
                 "SELECT payload FROM purchases ORDER BY json_extract(payload, '$.date') DESC"
             )
@@ -68,6 +76,7 @@ def write_state(payload):
     with connect() as connection:
         connection.execute("DELETE FROM purchases")
         for purchase in purchases:
+            purchase = normalize_purchase(purchase)
             if not purchase.get("id"):
                 raise ValueError("every purchase must have an id")
             connection.execute(

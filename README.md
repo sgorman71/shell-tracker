@@ -6,7 +6,7 @@ Version: **1.1.0**
 
 ## What it does
 
-- Records purchase date, seller, brand, product, shot size, load weight, shell length, velocity, dram equivalent, package quantity, rounds, and total cost.
+- Records purchase date, retailer, brand, product, shot size, load weight, shell length, velocity, dram equivalent, package quantity, rounds, and total cost.
 - Tracks cases currently in inventory and subtracts them from consumed-round totals.
 - Calculates total spend, consumed rounds, average purchase cost per round, and average monthly consumption.
 - Shows spend by month, exact dollar values on spend bars, cost per round over time, recent purchases, and consumed load mix.
