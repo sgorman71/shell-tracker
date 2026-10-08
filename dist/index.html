@@ -7,9 +7,10 @@
   <title>Clay Count — Shot Tracker</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d9ff63'/%3E%3Cpath d='M17 35c0-9 7-16 15-16s15 7 15 16' fill='none' stroke='%230d1b2a' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='36' r='5' fill='%230d1b2a'/%3E%3C/svg%3E" />
   <style>
-    :root { --ink:#0d1b2a; --muted:#64748b; --line:#dbe5ea; --paper:#f5f8f7; --card:#fff; --lime:#d9ff63; --orange:#ff8b5e; --blue:#2f6d8b; --red:#c94b53; --shadow:0 18px 45px rgba(13,27,42,.08); }
+    :root { --ink:#0d1b2a; --muted:#64748b; --line:#dbe5ea; --row-line:#edf1f3; --paper:#f5f8f7; --card:#fff; --lime:#d9ff63; --orange:#ff8b5e; --blue:#2f6d8b; --red:#c94b53; --shadow:0 18px 45px rgba(13,27,42,.08); }
+    body.dark { --ink:#ecf4f5; --muted:#a8b9c4; --line:#294456; --row-line:#203847; --paper:#08131f; --card:#102233; --blue:#79c9e3; --shadow:0 18px 45px rgba(0,0,0,.22); }
     * { box-sizing:border-box; }
-    body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; transition:background .2s ease,color .2s ease; }
     button, input, select, textarea { font:inherit; }
     button { cursor:pointer; border:0; }
     .shell { min-height:100vh; display:grid; grid-template-columns:250px 1fr; }
@@ -36,7 +37,7 @@
     .btn:hover { transform:translateY(-1px); }
     .btn-primary { background:var(--ink); color:#fff; }
     .btn-lime { background:var(--lime); color:var(--ink); }
-    .btn-quiet { background:#fff; border:1px solid var(--line); color:var(--ink); }
+    .btn-quiet { background:var(--card); border:1px solid var(--line); color:var(--ink); }
     .btn-danger { background:#fff0f0; color:var(--red); }
     .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:16px; }
     .metric { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:19px; box-shadow:var(--shadow); min-height:125px; }
@@ -54,7 +55,7 @@
     .table-wrap { overflow:auto; }
     table { width:100%; border-collapse:collapse; min-width:570px; }
     th { color:#8a99a5; font-size:10px; text-transform:uppercase; letter-spacing:.1em; text-align:left; padding:0 10px 10px; }
-    td { border-top:1px solid #edf1f3; padding:13px 10px; white-space:nowrap; }
+    td { border-top:1px solid var(--row-line); padding:13px 10px; white-space:nowrap; }
     td:first-child, th:first-child { padding-left:0; }
     td:last-child, th:last-child { padding-right:0; text-align:right; }
     .muted { color:var(--muted); font-size:12px; }
@@ -77,16 +78,18 @@
     input:focus, select:focus, textarea:focus { border-color:var(--blue); box-shadow:0 0 0 3px #dcecf1; }
     textarea { min-height:88px; resize:vertical; }
     .full { grid-column:1/-1; }
-    .modal-backdrop { position:fixed; inset:0; background:rgba(13,27,42,.48); display:none; place-items:center; padding:20px; z-index:10; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(13,27,42,.58); display:none; place-items:center; padding:20px; z-index:10; }
     .modal-backdrop.open { display:grid; }
-    .modal { background:#fff; border-radius:16px; width:min(650px,100%); max-height:calc(100vh - 40px); overflow:auto; padding:25px; box-shadow:0 25px 70px rgba(0,0,0,.25); }
+    .modal { background:var(--card); border-radius:16px; width:min(650px,100%); max-height:calc(100vh - 40px); overflow:auto; padding:25px; box-shadow:0 25px 70px rgba(0,0,0,.25); }
     .modal-head { display:flex; justify-content:space-between; margin-bottom:21px; }
     .modal h2 { font-size:23px; letter-spacing:-.04em; }
-    .close { background:#eff3f4; width:32px; height:32px; border-radius:50%; font-size:19px; }
+    .close { background:var(--line); color:var(--ink); width:32px; height:32px; border-radius:50%; font-size:19px; }
     .modal-foot { display:flex; justify-content:flex-end; gap:8px; margin-top:22px; }
     .toast { position:fixed; bottom:22px; right:22px; color:#fff; background:var(--ink); padding:12px 16px; border-radius:9px; opacity:0; transform:translateY(8px); pointer-events:none; transition:.2s; z-index:20; }
     .toast.show { opacity:1; transform:none; }
     .service-alert { color:#9b4c00; background:#fff5e8; padding:11px 12px; border-radius:9px; font-size:12px; margin-top:12px; }
+    .theme-toggle { position:fixed; top:18px; right:22px; z-index:5; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:99px; padding:9px 13px; font-weight:750; box-shadow:0 8px 20px rgba(13,27,42,.08); }
+    body.dark .theme-toggle { box-shadow:0 8px 20px rgba(0,0,0,.22); }
     @media (max-width:900px) { .shell { grid-template-columns:1fr; } aside { padding:15px 16px; gap:15px; } .brand { justify-content:center; } nav { display:flex; overflow:auto; } nav button { white-space:nowrap; } .side-note { display:none; } main { padding-top:26px; } .metrics { grid-template-columns:repeat(2,1fr); } .grid { grid-template-columns:1fr; } }
     @media (max-width:560px) { .topline { display:block; } .actions { justify-content:flex-start; margin-top:19px; } .metrics { gap:9px; } .metric { padding:14px; min-height:111px; } .metric .value { font-size:25px; margin-top:12px; } .form-grid { grid-template-columns:1fr; } .full { grid-column:auto; } }
   </style>
@@ -105,6 +108,7 @@
       <div class="side-note"><b>Keep it current</b>Send a purchase screenshot here and I’ll ask for anything the receipt doesn’t show before adding it.</div>
     </aside>
     <main>
+      <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false">☾ Dark mode</button>
       <section class="section active" id="overview">
         <div class="topline"><div><div class="eyebrow">Your field log</div><h1>Know every shell.</h1><p class="sub">Track what you buy, what you shoot, and when your guns are due for attention.</p></div><div class="actions"><button class="btn btn-quiet" id="exportBtn">Export data</button><button class="btn btn-lime" data-modal="purchase">＋ Add purchase</button></div></div>
         <div class="metrics" id="metrics"></div>
@@ -123,6 +127,7 @@
   <div class="toast" id="toast"></div>
   <script>
     const KEY='clay-count-data-v1';
+    const THEME_KEY='clay-count-theme-v1';
     const blank={purchases:[],sessions:[],services:[],guns:[]};
     let data=JSON.parse(localStorage.getItem(KEY)||'null')||blank;
     let modalType='';
@@ -130,6 +135,7 @@
     const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(n)||0);
     const dateFmt=s=>s?new Date(s+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';
     const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
+    function applyTheme(theme){document.body.classList.toggle('dark',theme==='dark');const b=document.getElementById('themeToggle');if(b){b.textContent=theme==='dark'?'☀ Light mode':'☾ Dark mode';b.setAttribute('aria-pressed',theme==='dark');}localStorage.setItem(THEME_KEY,theme)}
     const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)};
     const totalPurchased=()=>data.purchases.reduce((a,p)=>a+Number(p.quantity||0),0);
     const totalFired=()=>data.sessions.reduce((a,s)=>a+Number(s.shells||0),0);
@@ -158,9 +164,11 @@
     function closeModal(){document.getElementById('modalBackdrop').classList.remove('open');document.getElementById('recordForm').reset();}
     document.addEventListener('click',e=>{const view=e.target.closest('[data-view]');if(view){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view.dataset.view));document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===view.dataset.view));}const m=e.target.closest('[data-modal]');if(m){if((m.dataset.modal==='session'||m.dataset.modal==='service')&&!data.guns.length){toast('Add a gun profile first');return}openModal(m.dataset.modal)}const del=e.target.closest('.delete');if(del&&confirm('Delete this record?')){data[del.dataset.kind]=data[del.dataset.kind].filter(x=>x.id!==del.dataset.id);save();render();toast('Record deleted');}});
     document.getElementById('recordForm').addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(e.target), obj=Object.fromEntries(fd.entries());obj.id=crypto.randomUUID();if(modalType==='purchase'){obj.quantity=Number(obj.quantity);obj.total=Number(obj.total)}if(modalType==='session'||modalType==='service'){obj.shells=Number(obj.shells||0);obj.roundsAtService=Number(obj.roundsAtService||0)}if(modalType==='gun')obj.interval=Number(obj.interval||0);data[{purchase:'purchases',session:'sessions',service:'services',gun:'guns'}[modalType]].push(obj);save();render();closeModal();toast('Record saved');});
+    document.getElementById('themeToggle').addEventListener('click',()=>applyTheme(document.body.classList.contains('dark')?'light':'dark'));
     document.getElementById('closeModal').onclick=closeModal;document.getElementById('cancelModal').onclick=closeModal;document.getElementById('modalBackdrop').addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModal()});
     document.getElementById('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='clay-count-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup exported');};
     document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();document.getElementById('importFile').onchange=e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const incoming=JSON.parse(reader.result);if(!incoming.purchases||!incoming.sessions||!incoming.services||!incoming.guns)throw Error();data=incoming;save();render();toast('Backup imported')}catch{toast('That file is not a Clay Count backup')}};reader.readAsText(file)};
+    applyTheme(localStorage.getItem(THEME_KEY)||'light');
     render();
   </script>
 </body>
