@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d1b2a" />
+  <title>Clay Count — Shot Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d9ff63'/%3E%3Cpath d='M17 35c0-9 7-16 15-16s15 7 15 16' fill='none' stroke='%230d1b2a' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='36' r='5' fill='%230d1b2a'/%3E%3C/svg%3E" />
+  <style>
+    :root { --ink:#0d1b2a; --muted:#64748b; --line:#dbe5ea; --paper:#f5f8f7; --card:#fff; --lime:#d9ff63; --orange:#ff8b5e; --blue:#2f6d8b; --red:#c94b53; --shadow:0 18px 45px rgba(13,27,42,.08); }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button, input, select, textarea { font:inherit; }
+    button { cursor:pointer; border:0; }
+    .shell { min-height:100vh; display:grid; grid-template-columns:250px 1fr; }
+    aside { background:var(--ink); color:#fff; padding:27px 18px; display:flex; flex-direction:column; gap:34px; }
+    .brand { display:flex; align-items:center; gap:12px; padding:0 10px; }
+    .mark { width:37px; height:37px; border-radius:11px; display:grid; place-items:center; background:var(--lime); color:var(--ink); font-weight:900; font-size:19px; }
+    .brand strong { letter-spacing:-.03em; font-size:18px; }
+    .brand small { display:block; color:#99a8b5; font-size:10px; letter-spacing:.14em; text-transform:uppercase; margin-top:2px; }
+    nav { display:grid; gap:5px; }
+    nav button { color:#aebbc4; background:transparent; padding:12px 13px; border-radius:10px; text-align:left; font-weight:650; display:flex; align-items:center; gap:11px; }
+    nav button:hover, nav button.active { color:#fff; background:#203344; }
+    nav button.active { box-shadow:inset 3px 0 var(--lime); }
+    .nav-icon { width:20px; text-align:center; font-size:16px; }
+    .side-note { margin-top:auto; background:#16283a; border:1px solid #2b4052; padding:15px; border-radius:13px; color:#aebbc4; font-size:12px; }
+    .side-note b { color:#fff; display:block; margin-bottom:5px; }
+    main { padding:36px clamp(20px,4vw,58px) 54px; max-width:1450px; width:100%; }
+    .topline { display:flex; justify-content:space-between; gap:20px; align-items:flex-start; margin-bottom:29px; }
+    h1,h2,h3,p { margin:0; }
+    h1 { letter-spacing:-.055em; font-size:clamp(30px,4vw,44px); line-height:1.02; }
+    .eyebrow { color:var(--blue); font-size:11px; text-transform:uppercase; letter-spacing:.16em; font-weight:800; margin-bottom:8px; }
+    .sub { color:var(--muted); margin-top:10px; max-width:620px; }
+    .actions { display:flex; gap:9px; flex-wrap:wrap; justify-content:flex-end; }
+    .btn { border-radius:9px; padding:10px 14px; font-weight:750; display:inline-flex; align-items:center; gap:8px; transition:.15s ease; }
+    .btn:hover { transform:translateY(-1px); }
+    .btn-primary { background:var(--ink); color:#fff; }
+    .btn-lime { background:var(--lime); color:var(--ink); }
+    .btn-quiet { background:#fff; border:1px solid var(--line); color:var(--ink); }
+    .btn-danger { background:#fff0f0; color:var(--red); }
+    .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:16px; }
+    .metric { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:19px; box-shadow:var(--shadow); min-height:125px; }
+    .metric .label { color:var(--muted); text-transform:uppercase; letter-spacing:.1em; font-weight:800; font-size:10px; }
+    .metric .value { font-size:31px; line-height:1.15; font-weight:850; letter-spacing:-.04em; margin-top:16px; }
+    .metric .detail { color:var(--muted); font-size:12px; margin-top:5px; }
+    .grid { display:grid; grid-template-columns:1.25fr .75fr; gap:16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:21px; box-shadow:var(--shadow); }
+    .card + .card { margin-top:16px; }
+    .card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:17px; }
+    .card h2 { font-size:18px; letter-spacing:-.035em; }
+    .card-head p { color:var(--muted); font-size:12px; margin-top:3px; }
+    .section { display:none; }
+    .section.active { display:block; }
+    .table-wrap { overflow:auto; }
+    table { width:100%; border-collapse:collapse; min-width:570px; }
+    th { color:#8a99a5; font-size:10px; text-transform:uppercase; letter-spacing:.1em; text-align:left; padding:0 10px 10px; }
+    td { border-top:1px solid #edf1f3; padding:13px 10px; white-space:nowrap; }
+    td:first-child, th:first-child { padding-left:0; }
+    td:last-child, th:last-child { padding-right:0; text-align:right; }
+    .muted { color:var(--muted); font-size:12px; }
+    .pill { display:inline-flex; border-radius:99px; padding:4px 8px; background:#edf6f9; color:var(--blue); font-size:11px; font-weight:800; }
+    .empty { border:1px dashed #cbd8dd; border-radius:12px; padding:26px; text-align:center; color:var(--muted); }
+    .empty strong { display:block; color:var(--ink); margin-bottom:5px; }
+    .chart { height:205px; display:flex; align-items:flex-end; gap:10px; padding:24px 4px 26px; border-bottom:1px solid #e8eef0; position:relative; }
+    .chart:before { content:'spend'; position:absolute; left:0; top:0; text-transform:uppercase; letter-spacing:.1em; font-size:10px; color:#9aa7b0; }
+    .bar { flex:1; min-width:8px; background:linear-gradient(180deg,var(--orange),#ffc291); border-radius:6px 6px 2px 2px; position:relative; min-height:4px; }
+    .bar span { position:absolute; top:100%; left:50%; transform:translateX(-50%); color:#8b98a1; font-size:10px; margin-top:7px; white-space:nowrap; }
+    .progress { height:8px; background:#e9eff1; border-radius:99px; overflow:hidden; }
+    .progress i { display:block; height:100%; background:var(--lime); border-radius:99px; }
+    .stack { display:grid; gap:16px; }
+    .split { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+    .split + .split { margin-top:13px; }
+    .big-number { font-size:27px; font-weight:850; letter-spacing:-.04em; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+    label { display:grid; gap:6px; color:#3e5263; font-size:12px; font-weight:750; }
+    input, select, textarea { width:100%; border:1px solid #cfdde2; border-radius:8px; padding:10px 11px; background:#fbfdfd; color:var(--ink); outline:none; }
+    input:focus, select:focus, textarea:focus { border-color:var(--blue); box-shadow:0 0 0 3px #dcecf1; }
+    textarea { min-height:88px; resize:vertical; }
+    .full { grid-column:1/-1; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(13,27,42,.48); display:none; place-items:center; padding:20px; z-index:10; }
+    .modal-backdrop.open { display:grid; }
+    .modal { background:#fff; border-radius:16px; width:min(650px,100%); max-height:calc(100vh - 40px); overflow:auto; padding:25px; box-shadow:0 25px 70px rgba(0,0,0,.25); }
+    .modal-head { display:flex; justify-content:space-between; margin-bottom:21px; }
+    .modal h2 { font-size:23px; letter-spacing:-.04em; }
+    .close { background:#eff3f4; width:32px; height:32px; border-radius:50%; font-size:19px; }
+    .modal-foot { display:flex; justify-content:flex-end; gap:8px; margin-top:22px; }
+    .toast { position:fixed; bottom:22px; right:22px; color:#fff; background:var(--ink); padding:12px 16px; border-radius:9px; opacity:0; transform:translateY(8px); pointer-events:none; transition:.2s; z-index:20; }
+    .toast.show { opacity:1; transform:none; }
+    .service-alert { color:#9b4c00; background:#fff5e8; padding:11px 12px; border-radius:9px; font-size:12px; margin-top:12px; }
+    @media (max-width:900px) { .shell { grid-template-columns:1fr; } aside { padding:15px 16px; gap:15px; } .brand { justify-content:center; } nav { display:flex; overflow:auto; } nav button { white-space:nowrap; } .side-note { display:none; } main { padding-top:26px; } .metrics { grid-template-columns:repeat(2,1fr); } .grid { grid-template-columns:1fr; } }
+    @media (max-width:560px) { .topline { display:block; } .actions { justify-content:flex-start; margin-top:19px; } .metrics { gap:9px; } .metric { padding:14px; min-height:111px; } .metric .value { font-size:25px; margin-top:12px; } .form-grid { grid-template-columns:1fr; } .full { grid-column:auto; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><div class="mark">C</div><div><strong>Clay Count</strong><small>12-gauge shot tracker</small></div></div>
+      <nav>
+        <button class="active" data-view="overview"><span class="nav-icon">◈</span>Overview</button>
+        <button data-view="purchases"><span class="nav-icon">▣</span>Purchases</button>
+        <button data-view="sessions"><span class="nav-icon">◌</span>Range sessions</button>
+        <button data-view="service"><span class="nav-icon">⌁</span>Service log</button>
+        <button data-view="guns"><span class="nav-icon">▱</span>Gun profiles</button>
+      </nav>
+      <div class="side-note"><b>Keep it current</b>Send a purchase screenshot here and I’ll ask for anything the receipt doesn’t show before adding it.</div>
+    </aside>
+    <main>
+      <section class="section active" id="overview">
+        <div class="topline"><div><div class="eyebrow">Your field log</div><h1>Know every shell.</h1><p class="sub">Track what you buy, what you shoot, and when your guns are due for attention.</p></div><div class="actions"><button class="btn btn-quiet" id="exportBtn">Export data</button><button class="btn btn-lime" data-modal="purchase">＋ Add purchase</button></div></div>
+        <div class="metrics" id="metrics"></div>
+        <div class="grid">
+          <div class="stack"><div class="card"><div class="card-head"><div><h2>Spend over time</h2><p>Purchase cost by month</p></div><span class="pill" id="avgCostPill">No purchases yet</span></div><div class="chart" id="spendChart"></div></div><div class="card"><div class="card-head"><div><h2>Recent activity</h2><p>Purchases and range sessions</p></div><button class="btn btn-quiet" data-view="purchases">View all</button></div><div id="activity"></div></div></div>
+          <div class="stack"><div class="card"><div class="card-head"><div><h2>Service watch</h2><p>Based on rounds since last service</p></div></div><div id="serviceWatch"></div></div><div class="card"><div class="card-head"><div><h2>Inventory by load</h2><p>Shells remaining at purchase cost</p></div></div><div id="inventory"></div></div></div>
+        </div>
+      </section>
+      <section class="section" id="purchases"><div class="topline"><div><div class="eyebrow">Inventory & pricing</div><h1>Purchases</h1><p class="sub">Capture the load details once; the tracker handles unit cost and inventory.</p></div><div class="actions"><button class="btn btn-quiet" id="importBtn">Import data</button><button class="btn btn-lime" data-modal="purchase">＋ Add purchase</button><input type="file" id="importFile" accept="application/json" hidden /></div></div><div class="card"><div class="table-wrap" id="purchaseTable"></div></div></section>
+      <section class="section" id="sessions"><div class="topline"><div><div class="eyebrow">Consumption log</div><h1>Range sessions</h1><p class="sub">Log shells fired by gun and load so rate and service intervals stay honest.</p></div><div class="actions"><button class="btn btn-lime" data-modal="session">＋ Log session</button></div></div><div class="card"><div class="table-wrap" id="sessionTable"></div></div></section>
+      <section class="section" id="service"><div class="topline"><div><div class="eyebrow">Maintenance history</div><h1>Service log</h1><p class="sub">Record cleanings, inspections, repairs, and round counts at the time of service.</p></div><div class="actions"><button class="btn btn-lime" data-modal="service">＋ Add service</button></div></div><div class="card"><div class="table-wrap" id="serviceTable"></div></div></section>
+      <section class="section" id="guns"><div class="topline"><div><div class="eyebrow">Equipment</div><h1>Gun profiles</h1><p class="sub">Set a service interval per gun so the watch panel can flag the right one.</p></div><div class="actions"><button class="btn btn-lime" data-modal="gun">＋ Add gun</button></div></div><div class="card"><div class="table-wrap" id="gunTable"></div></div></section>
+    </main>
+  </div>
+  <div class="modal-backdrop" id="modalBackdrop"><div class="modal"><div class="modal-head"><div><div class="eyebrow" id="modalEyebrow">New record</div><h2 id="modalTitle"></h2></div><button class="close" id="closeModal">×</button></div><form id="recordForm"><div id="formFields"></div><div class="modal-foot"><button type="button" class="btn btn-quiet" id="cancelModal">Cancel</button><button class="btn btn-primary" type="submit">Save record</button></div></form></div></div>
+  <div class="toast" id="toast"></div>
+  <script>
+    const KEY='clay-count-data-v1';
+    const blank={purchases:[],sessions:[],services:[],guns:[]};
+    let data=JSON.parse(localStorage.getItem(KEY)||'null')||blank;
+    let modalType='';
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(n)||0);
+    const dateFmt=s=>s?new Date(s+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';
+    const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
+    const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)};
+    const totalPurchased=()=>data.purchases.reduce((a,p)=>a+Number(p.quantity||0),0);
+    const totalFired=()=>data.sessions.reduce((a,s)=>a+Number(s.shells||0),0);
+    const inventoryByPurchase=p=>Math.max(0,Number(p.quantity||0)-data.sessions.filter(s=>s.purchaseId===p.id).reduce((a,s)=>a+Number(s.shells||0),0));
+    const gunName=id=>data.guns.find(g=>g.id===id)?.name||'Unassigned';
+    function render(){ renderOverview();renderPurchases();renderSessions();renderServices();renderGuns(); }
+    function renderOverview(){
+      const spent=data.purchases.reduce((a,p)=>a+Number(p.total||0),0), fired=totalFired(), purchased=totalPurchased(), remaining=Math.max(0,purchased-fired), avg=fired?spent/Math.max(1,purchased):0;
+      document.getElementById('metrics').innerHTML=[['Shells on hand',remaining.toLocaleString(),purchased?'of '+purchased.toLocaleString()+' purchased':'Add your first purchase'],['Total fired',fired.toLocaleString(),data.sessions.length?data.sessions.length+' range session'+(data.sessions.length===1?'':'s'):'Log a range session'],['Avg cost / shell',purchased?money(spent/purchased):'—',purchased?money(spent)+' total spend':'Waiting for purchase data'],['Consumption rate',fired&&data.sessions.length?(fired/data.sessions.length).toFixed(0):'—',fired?'shells per logged session':'Log sessions to calculate']].map(x=>`<div class="metric"><div class="label">${x[0]}</div><div class="value">${x[1]}</div><div class="detail">${x[2]}</div></div>`).join('');
+      document.getElementById('avgCostPill').textContent=purchased?money(spent/purchased)+' / shell avg':'No purchases yet';
+      const months={}; data.purchases.forEach(p=>{const k=(p.date||'').slice(0,7)||'Undated';months[k]=(months[k]||0)+Number(p.total||0)});const keys=Object.keys(months).sort().slice(-6), max=Math.max(...keys.map(k=>months[k]),1);
+      document.getElementById('spendChart').innerHTML=keys.length?keys.map(k=>`<div class="bar" style="height:${Math.max(4,months[k]/max*145)}px"><span>${k==='Undated'?'—':new Date(k+'-15').toLocaleDateString('en-US',{month:'short'})}</span></div>`).join(''):'<div class="empty" style="width:100%;align-self:center"><strong>No spend data yet</strong>Add a purchase to see your price trend.</div>';
+      const events=[...data.purchases.map(p=>({date:p.date,type:'Purchase',label:`${p.brand||'Shells'} · ${p.quantity} shells`,value:money(p.total)})),...data.sessions.map(s=>({date:s.date,type:'Session',label:`${gunName(s.gunId)} · ${s.shells} shells`,value:'fired'}))].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5);
+      document.getElementById('activity').innerHTML=events.length?`<table><tbody>${events.map(e=>`<tr><td><b>${esc(e.label)}</b><div class="muted">${e.type} · ${dateFmt(e.date)}</div></td><td>${e.value}</td></tr>`).join('')}</tbody></table>`:'<div class="empty"><strong>No activity yet</strong>Your recent purchases and sessions will appear here.</div>';
+      const watch=data.guns.map(g=>{const fired=data.sessions.filter(s=>s.gunId===g.id).reduce((a,s)=>a+Number(s.shells||0),0), last=data.services.filter(s=>s.gunId===g.id).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0], since=last?Math.max(0,fired-Number(last.roundsAtService||0)):fired, interval=Number(g.interval||5000), pct=Math.min(100,since/interval*100);return {g,since,interval,pct}});
+      document.getElementById('serviceWatch').innerHTML=watch.length?watch.map(x=>`<div class="split"><div><b>${esc(x.g.name)}</b><div class="muted">${x.since.toLocaleString()} / ${x.interval.toLocaleString()} rounds</div></div><b>${Math.round(x.pct)}%</b></div><div class="progress"><i style="width:${x.pct}%;background:${x.pct>=90?'var(--orange)':'var(--lime)'}"></i></div>${x.pct>=90?'<div class="service-alert">Service interval is near. Review this gun before the next outing.</div>':''}`).join(''):'<div class="empty"><strong>Add a gun profile</strong>Service watch needs a gun and an interval.</div>';
+      const groups={}; data.purchases.forEach(p=>{const k=`${p.brand||'Unknown brand'} · ${p.shotSize||'shot size n/a'} · ${p.loadWeight||'weight n/a'}`;groups[k]=(groups[k]||0)+inventoryByPurchase(p)}); const vals=Object.entries(groups).filter(x=>x[1]>0);
+      document.getElementById('inventory').innerHTML=vals.length?vals.map(x=>`<div class="split"><span>${esc(x[0])}</span><b>${x[1].toLocaleString()}</b></div>`).join(''):'<div class="empty"><strong>Nothing in inventory</strong>Remaining shells will be grouped by load.</div>';
+    }
+    function renderPurchases(){const el=document.getElementById('purchaseTable');el.innerHTML=data.purchases.length?`<table><thead><tr><th>Date</th><th>Load</th><th>Qty</th><th>Total</th><th>Unit</th><th>On hand</th><th></th></tr></thead><tbody>${data.purchases.sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(p=>`<tr><td>${dateFmt(p.date)}</td><td><b>${esc(p.brand||'Unknown')}</b><div class="muted">${esc(p.shotSize||'—')} · ${esc(p.loadWeight||'—')} · ${esc(p.length||'—')}</div></td><td>${Number(p.quantity).toLocaleString()}</td><td>${money(p.total)}</td><td>${money(Number(p.total)/Math.max(1,Number(p.quantity)))}</td><td>${inventoryByPurchase(p).toLocaleString()}</td><td><button class="btn btn-danger delete" data-kind="purchases" data-id="${p.id}">Delete</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><strong>No purchases recorded</strong>Use the fields on your receipt or send me a screenshot and I’ll help fill in the gaps.</div>'}
+    function renderSessions(){const el=document.getElementById('sessionTable');el.innerHTML=data.sessions.length?`<table><thead><tr><th>Date</th><th>Gun</th><th>Shells fired</th><th>Load</th><th>Notes</th><th></th></tr></thead><tbody>${data.sessions.sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(s=>`<tr><td>${dateFmt(s.date)}</td><td><b>${esc(gunName(s.gunId))}</b></td><td>${Number(s.shells).toLocaleString()}</td><td>${esc(s.load||'—')}</td><td class="muted">${esc(s.notes||'—')}</td><td><button class="btn btn-danger delete" data-kind="sessions" data-id="${s.id}">Delete</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><strong>No sessions recorded</strong>Log shells fired after each outing for consumption and service math.</div>'}
+    function renderServices(){const el=document.getElementById('serviceTable');el.innerHTML=data.services.length?`<table><thead><tr><th>Date</th><th>Gun</th><th>Rounds at service</th><th>Work performed</th><th></th></tr></thead><tbody>${data.services.sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(s=>`<tr><td>${dateFmt(s.date)}</td><td><b>${esc(gunName(s.gunId))}</b></td><td>${Number(s.roundsAtService||0).toLocaleString()}</td><td>${esc(s.work||'—')}<div class="muted">${esc(s.notes||'')}</div></td><td><button class="btn btn-danger delete" data-kind="services" data-id="${s.id}">Delete</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><strong>No service events recorded</strong>Record a baseline service to make the service watch more useful.</div>'}
+    function renderGuns(){const el=document.getElementById('gunTable');el.innerHTML=data.guns.length?`<table><thead><tr><th>Gun</th><th>Action</th><th>Gauge</th><th>Service interval</th><th></th></tr></thead><tbody>${data.guns.map(g=>`<tr><td><b>${esc(g.name)}</b><div class="muted">${esc(g.serial||'Serial not added')}</div></td><td>${esc(g.action||'—')}</td><td>12 gauge</td><td>${Number(g.interval||0).toLocaleString()} rounds</td><td><button class="btn btn-danger delete" data-kind="guns" data-id="${g.id}">Delete</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><strong>No gun profiles</strong>Add each gun you want to tie to consumption and service history.</div>'}
+    const fields={purchase:[['date','Purchase date','date',true],['brand','Brand','text',true],['product','Product / load name','text',false],['quantity','Shells purchased','number',true],['total','Total paid (USD)','number',true],['shotSize','Shot size','select',false,['#7.5','#8','#8.5','#9','Other']],['loadWeight','Shot weight','select',false,['1 oz','1⅛ oz','1¼ oz','Other']],['length','Shell length','select',false,['2¾ in','3 in','Other']],['source','Seller / source','text',false],['notes','Notes','textarea',false]],session:[['date','Session date','date',true],['gunId','Gun','select',true],['shells','Shells fired','number',true],['load','Load used','text',false],['notes','Notes','textarea',false]],service:[['date','Service date','date',true],['gunId','Gun','select',true],['roundsAtService','Rounds fired at service','number',true],['work','Work performed','text',true],['notes','Notes','textarea',false]],gun:[['name','Gun name','text',true],['action','Action','select',false,['Over/under','Side-by-side','Semi-auto','Pump','Other']],['serial','Serial / identifier','text',false],['interval','Service interval (rounds)','number',true],['notes','Notes','textarea',false]]};
+    function openModal(type){modalType=type;const labels={purchase:['New purchase','Inventory entry'],session:['New range session','Consumption entry'],service:['New service event','Maintenance entry'],gun:['New gun profile','Equipment entry']};document.getElementById('modalEyebrow').textContent=labels[type][1];document.getElementById('modalTitle').textContent=labels[type][0];document.getElementById('formFields').innerHTML='<div class="form-grid">'+fields[type].map(f=>{let [k,l,t,req,opts]=f;let input=t==='textarea'?`<textarea name="${k}" ${req?'required':''}></textarea>`:t==='select'?`<select name="${k}" ${req?'required':''}><option value="">Select…</option>${(k==='gunId'?data.guns.map(g=>[g.id,g.name]):opts.map(o=>[o,o])).map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`:`<input name="${k}" type="${t}" ${req?'required':''} ${t==='number'?'min="0" step="any"':''} />`;return `<label class="${t==='textarea'?'full':''}">${l}${req?' *':''}${input}</label>`}).join('')+'</div>';document.getElementById('modalBackdrop').classList.add('open');}
+    function closeModal(){document.getElementById('modalBackdrop').classList.remove('open');document.getElementById('recordForm').reset();}
+    document.addEventListener('click',e=>{const view=e.target.closest('[data-view]');if(view){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view.dataset.view));document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===view.dataset.view));}const m=e.target.closest('[data-modal]');if(m){if((m.dataset.modal==='session'||m.dataset.modal==='service')&&!data.guns.length){toast('Add a gun profile first');return}openModal(m.dataset.modal)}const del=e.target.closest('.delete');if(del&&confirm('Delete this record?')){data[del.dataset.kind]=data[del.dataset.kind].filter(x=>x.id!==del.dataset.id);save();render();toast('Record deleted');}});
+    document.getElementById('recordForm').addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(e.target), obj=Object.fromEntries(fd.entries());obj.id=crypto.randomUUID();if(modalType==='purchase'){obj.quantity=Number(obj.quantity);obj.total=Number(obj.total)}if(modalType==='session'||modalType==='service'){obj.shells=Number(obj.shells||0);obj.roundsAtService=Number(obj.roundsAtService||0)}if(modalType==='gun')obj.interval=Number(obj.interval||0);data[{purchase:'purchases',session:'sessions',service:'services',gun:'guns'}[modalType]].push(obj);save();render();closeModal();toast('Record saved');});
+    document.getElementById('closeModal').onclick=closeModal;document.getElementById('cancelModal').onclick=closeModal;document.getElementById('modalBackdrop').addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModal()});
+    document.getElementById('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='clay-count-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup exported');};
+    document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();document.getElementById('importFile').onchange=e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const incoming=JSON.parse(reader.result);if(!incoming.purchases||!incoming.sessions||!incoming.services||!incoming.guns)throw Error();data=incoming;save();render();toast('Backup imported')}catch{toast('That file is not a Clay Count backup')}};reader.readAsText(file)};
+    render();
+  </script>
+</body>
+</html>
