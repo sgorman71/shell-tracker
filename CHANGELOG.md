@@ -11,6 +11,7 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+- Added a daily backup companion container that writes SQLite and JSON snapshots to the host backup folder and retains five days of history.
 - Added a dedicated retailer field to purchase records and the Purchases table, with legacy seller/source values migrated automatically.
 
 ## [1.0.0] — 2026-10-08
