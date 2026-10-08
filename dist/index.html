@@ -7,14 +7,14 @@
   <title>Clay Count — Shot Tracker</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d9ff63'/%3E%3Cpath d='M17 35c0-9 7-16 15-16s15 7 15 16' fill='none' stroke='%230d1b2a' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='36' r='5' fill='%230d1b2a'/%3E%3C/svg%3E" />
   <style>
-    :root { --ink:#0d1b2a; --muted:#64748b; --line:#dbe5ea; --row-line:#edf1f3; --paper:#f5f8f7; --card:#fff; --lime:#d9ff63; --orange:#ff8b5e; --blue:#2f6d8b; --red:#c94b53; --shadow:0 18px 45px rgba(13,27,42,.08); }
-    body.dark { --ink:#ecf4f5; --muted:#a8b9c4; --line:#294456; --row-line:#203847; --paper:#08131f; --card:#102233; --blue:#79c9e3; --shadow:0 18px 45px rgba(0,0,0,.22); }
+    :root { --ink:#0d1b2a; --nav:#0d1b2a; --muted:#64748b; --line:#dbe5ea; --row-line:#edf1f3; --paper:#f5f8f7; --card:#fff; --lime:#d9ff63; --orange:#ff8b5e; --blue:#2f6d8b; --red:#c94b53; --shadow:0 18px 45px rgba(13,27,42,.08); }
+    body.dark { --ink:#ecf4f5; --nav:#07111c; --muted:#a8b9c4; --line:#294456; --row-line:#203847; --paper:#08131f; --card:#102233; --blue:#79c9e3; --shadow:0 18px 45px rgba(0,0,0,.22); }
     * { box-sizing:border-box; }
     body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; transition:background .2s ease,color .2s ease; }
     button, input, select, textarea { font:inherit; }
     button { cursor:pointer; border:0; }
     .shell { min-height:100vh; display:grid; grid-template-columns:250px 1fr; }
-    aside { background:var(--ink); color:#fff; padding:27px 18px; display:flex; flex-direction:column; gap:34px; }
+    aside { background:var(--nav); color:#fff; padding:27px 18px; display:flex; flex-direction:column; gap:34px; }
     .brand { display:flex; align-items:center; gap:12px; padding:0 10px; }
     .mark { width:37px; height:37px; border-radius:11px; display:grid; place-items:center; background:var(--lime); color:var(--ink); font-weight:900; font-size:19px; }
     .brand strong { letter-spacing:-.03em; font-size:18px; }
@@ -90,6 +90,7 @@
     .service-alert { color:#9b4c00; background:#fff5e8; padding:11px 12px; border-radius:9px; font-size:12px; margin-top:12px; }
     .theme-toggle { position:fixed; top:18px; right:22px; z-index:5; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:99px; padding:9px 13px; font-weight:750; box-shadow:0 8px 20px rgba(13,27,42,.08); }
     body.dark .theme-toggle { box-shadow:0 8px 20px rgba(0,0,0,.22); }
+    body.dark .btn-primary { background:var(--lime); color:#0d1b2a; }
     @media (max-width:900px) { .shell { grid-template-columns:1fr; } aside { padding:15px 16px; gap:15px; } .brand { justify-content:center; } nav { display:flex; overflow:auto; } nav button { white-space:nowrap; } .side-note { display:none; } main { padding-top:26px; } .metrics { grid-template-columns:repeat(2,1fr); } .grid { grid-template-columns:1fr; } }
     @media (max-width:560px) { .topline { display:block; } .actions { justify-content:flex-start; margin-top:19px; } .metrics { gap:9px; } .metric { padding:14px; min-height:111px; } .metric .value { font-size:25px; margin-top:12px; } .form-grid { grid-template-columns:1fr; } .full { grid-column:auto; } }
   </style>
