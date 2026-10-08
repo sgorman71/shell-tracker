@@ -1,5 +1,13 @@
-FROM nginx:1.27-alpine
+FROM python:3.12-slim
 
-COPY dist/index.html /usr/share/nginx/html/index.html
+WORKDIR /app
 
-EXPOSE 80
+COPY server.py /app/server.py
+COPY dist /app/dist
+COPY migration-backup.json /app/migration-backup.json
+
+RUN mkdir -p /app/data
+
+EXPOSE 8080
+
+CMD ["python", "server.py"]

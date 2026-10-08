@@ -2,3 +2,5 @@
 .env
 .env.*
 migration-backup.json
+data/
+__pycache__/
