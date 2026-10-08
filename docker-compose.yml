@@ -1,0 +1,8 @@
+services:
+  shell-tracker:
+    build:
+      context: .
+    container_name: shell-tracker
+    ports:
+      - "8080:80"
+    restart: unless-stopped
