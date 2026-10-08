@@ -13,14 +13,15 @@ Version: **1.0.0**
 - Supports JSON export and import for backups and migrations.
 - Includes a dark-mode interface optimized for the purchase form.
 
-The application is a static client-side site. Purchase data is stored in the browser's `localStorage`; the server/container serves the interface but does not store user records.
+The application uses a small Python HTTP server with SQLite. Purchase data and inventory settings are stored in `data/shell_tracker.sqlite3`, which is mounted outside the container so every browser connecting to the same Docker service sees the same records. The browser only stores presentation preferences such as the theme.
 
 ## Project layout
 
 ```text
 dist/index.html                 Main application (single-page static site)
-Dockerfile                      Nginx container image
+Dockerfile                      Python/SQLite container image
 docker-compose.yml              Local Docker deployment
+server.py                       SQLite API and static-file server
 .github/workflows/pages.yml     GitHub Pages deployment workflow
 CHANGELOG.md                    Release history
 ```
@@ -54,11 +55,15 @@ Stop the container:
 docker compose down
 ```
 
-The container is named `shell-tracker` and maps host port `8080` to Nginx port `80`.
+The container is named `shell-tracker` and maps host port `8080` to the application server. SQLite data is persisted in the local `data/` directory through the Compose volume.
+
+The first container start seeds the database from the local `migration-backup.json`. Once `data/shell_tracker.sqlite3` exists, that database is authoritative and the seed file is not re-applied.
+
+The local API has no authentication layer. Keep port `8080` restricted to the machine or a trusted private network; do not expose it directly to the public internet without adding authentication and transport security.
 
 ## Deploy the static site with GitHub Pages
 
-This repository includes [`.github/workflows/pages.yml`](.github/workflows/pages.yml). It publishes the contents of `dist/` whenever changes are pushed to `main`.
+This repository includes [`.github/workflows/pages.yml`](.github/workflows/pages.yml) for publishing the static frontend preview. The full SQLite-backed application must run with Docker; GitHub Pages cannot run the Python API or SQLite database.
 
 1. Create a GitHub repository. Keep it **private** if the repository itself should remain private.
 2. Add the GitHub remote and push this project:
@@ -72,15 +77,15 @@ This repository includes [`.github/workflows/pages.yml`](.github/workflows/pages
 4. Set **Source** to **GitHub Actions**.
 5. Pushes to `main` will run the workflow and publish `dist/`.
 
-GitHub Pages is a static host. It does not provide a server-side database, so each browser keeps its own tracker data. Use **Export data** before changing browser origins or devices, then use **Import data** on the new site.
+GitHub Pages is therefore suitable for a UI preview only. Use the Docker deployment for the working application and shared data.
 
 If the repository or Pages site is public, do not put private purchase backups, receipts, addresses, or other personal information into the repository. The included `.gitignore` excludes the local migration backup.
 
 ## Data migration and backups
 
-Use the app's **Export data** button to save a JSON backup. Use **Import data** to restore it on another origin, such as a Docker localhost deployment or GitHub Pages.
+Use the app's **Export data** button to save a JSON backup. Use **Import data** to restore it into the SQLite database through the Docker app.
 
-The current local migration backup is stored at `migration-backup.json` for local recovery only. It is ignored by Git and is not copied into the Docker image.
+The current local migration backup is stored at `migration-backup.json` for local recovery only. It is ignored by Git, but is copied into the local Docker image as a first-start seed. The SQLite database itself is ignored by Git and remains in `data/`.
 
 ## Development checks
 
@@ -95,6 +100,8 @@ Build and smoke-test Docker:
 ```sh
 docker compose up -d --build
 curl -fsS http://localhost:8080 | grep -o '<title>[^<]*'
+curl -fsS http://localhost:8080/healthz
+curl -fsS http://localhost:8080/api/state
 docker compose down
 ```
 
