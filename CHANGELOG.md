@@ -2,11 +2,14 @@
 
 All notable changes to Shell Tracker are recorded here.
 
-## Unreleased
+## [1.1.0] — 2026-10-08
 
 - Replaced browser-only purchase storage with a SQLite backend served by the Docker container.
 - Added a persistent `data/` volume so multiple browsers on the same machine share the tracker state.
 - Added first-start seeding from the local migration backup.
+- Removed the unused sidebar instruction card.
+
+## Unreleased
 
 ## [1.0.0] — 2026-10-08
 
