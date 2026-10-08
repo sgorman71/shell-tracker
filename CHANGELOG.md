@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to Shell Tracker are recorded here.
+
+## [1.0.0] — 2026-10-08
+
+Initial versioned release.
+
+- Added 12-gauge clay-sports purchase tracking.
+- Added required load specifications: brand, product, shot size, weight, length, velocity, and dram equivalent.
+- Added inventory-aware consumption calculations using cases currently in inventory.
+- Added spend-over-time and cost-per-round analysis.
+- Added JSON import/export for browser-local data migration.
+- Added dark mode and improved purchase-form contrast.
+- Added Docker and Docker Compose deployment.
+- Added GitHub Pages deployment workflow.

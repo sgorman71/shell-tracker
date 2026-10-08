@@ -1,0 +1,8 @@
+.git
+.codex
+.agents
+.aws
+*.tar.gz
+Dockerfile
+docker-compose.yml
+README.md
