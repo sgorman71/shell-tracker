@@ -48,7 +48,7 @@ docker-compose.yml              Local Docker deployment
 server.py                       SQLite API and static-file server
 backup.py                       Rolling SQLite and JSON backup worker
 BACKLOG.md                      Prioritized future work
-.github/workflows/pages.yml     GitHub Pages deployment workflow
+.github/                       Repository automation configuration
 CHANGELOG.md                    Release history
 ```
 
@@ -98,23 +98,9 @@ Consumption is an estimate based on purchases minus the cases currently in inven
 
 The local API has no authentication layer. Keep port `8080` restricted to the machine or a trusted private network; do not expose it directly to the public internet without adding authentication and transport security.
 
-## Deploy the static site with GitHub Pages
+## GitHub hosting limitation
 
-This repository includes [`.github/workflows/pages.yml`](.github/workflows/pages.yml) for publishing the static frontend preview. The full SQLite-backed application must run with Docker; GitHub Pages cannot run the Python API or SQLite database.
-
-1. Create a GitHub repository. Keep it **private** if the repository itself should remain private.
-2. Add the GitHub remote and push this project:
-
-   ```sh
-   git remote add origin https://github.com/YOUR-USER/YOUR-REPOSITORY.git
-   git push -u origin main
-   ```
-
-3. In GitHub, open **Settings → Pages**.
-4. Set **Source** to **GitHub Actions**.
-5. Pushes to `main` will run the workflow and publish `dist/`.
-
-GitHub Pages is therefore suitable for a UI preview only. Use the Docker deployment for the working application and shared data.
+The repository is intentionally private because it is associated with personal purchase history and local infrastructure. GitHub Pages is not enabled for this private repository’s current plan, and Pages would only publish the static frontend anyway; it would not include the Python API, SQLite database, or backup service. Docker is the supported deployment for the working application and shared data.
 
 If the repository or Pages site is public, do not put private purchase backups, receipts, addresses, or other personal information into the repository. The included `.gitignore` excludes the local migration backup.
 

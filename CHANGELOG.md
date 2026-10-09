@@ -11,6 +11,7 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+- Removed the GitHub Pages workflow because this private repository's current plan does not support Pages; Docker remains the supported deployment.
 - Added a daily backup companion container that writes SQLite and JSON snapshots to the host backup folder and retains five days of history.
 - Added a dedicated retailer field to purchase records and the Purchases table, with legacy seller/source values migrated automatically.
 
