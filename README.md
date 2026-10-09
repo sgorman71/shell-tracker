@@ -4,6 +4,8 @@ Personal 12-gauge clay-sports ammunition tracker for purchases, inventory, cost,
 
 Version: **1.1.0**
 
+See [BACKLOG.md](BACKLOG.md) for planned work and the current priority list.
+
 ## What it does
 
 - Records purchase date, retailer, brand, product, shot size, load weight, shell length, velocity, dram equivalent, package quantity, rounds, and total cost.
@@ -16,6 +18,27 @@ Version: **1.1.0**
 
 The application uses a small Python HTTP server with SQLite. Purchase data and inventory settings are stored in `data/shell_tracker.sqlite3`, which is mounted outside the container so every browser connecting to the same Docker service sees the same records. The browser only stores presentation preferences such as the theme.
 
+## Functional architecture
+
+```text
+Browser
+  │ HTTP :8080
+  ▼
+Python ThreadingHTTPServer (server.py)
+  ├── Static frontend: dist/index.html and dist/assets/
+  └── JSON API: GET/PUT /api/state and GET /healthz
+       │
+       ▼
+SQLite: data/shell_tracker.sqlite3
+  │
+  └── shell-tracker-backup (backup.py)
+       ├── Daily SQLite snapshot
+       ├── Daily JSON state export
+       └── Five-day retention pruning
+```
+
+The SQLite database has a `purchases` table containing one JSON payload per purchase and a `settings` table containing application settings such as `inventoryCases`. Legacy records using `source` are normalized to the current `retailer` field.
+
 ## Project layout
 
 ```text
@@ -23,6 +46,8 @@ dist/index.html                 Main application (single-page static site)
 Dockerfile                      Python/SQLite container image
 docker-compose.yml              Local Docker deployment
 server.py                       SQLite API and static-file server
+backup.py                       Rolling SQLite and JSON backup worker
+BACKLOG.md                      Prioritized future work
 .github/workflows/pages.yml     GitHub Pages deployment workflow
 CHANGELOG.md                    Release history
 ```
@@ -62,6 +87,15 @@ The container is named `shell-tracker` and maps host port `8080` to the applicat
 
 The first container start seeds the database from the local `migration-backup.json`. Once `data/shell_tracker.sqlite3` exists, that database is authoritative and the seed file is not re-applied.
 
+### Using the tracker
+
+1. Select **Add purchase** and enter the required load specifications: brand, product, shot size, weight, length, velocity, and dram equivalent.
+2. Enter the package type, package quantity, rounds per package, total paid, date, and retailer.
+3. Set **Cases currently in inventory** on the Overview page whenever unopened cases remain on the shelf.
+4. Use the Overview charts and recent-purchase tile to review spend, unit cost, and estimated consumption.
+
+Consumption is an estimate based on purchases minus the cases currently in inventory. The app intentionally does not require guns, ranges, or individual shooting sessions.
+
 The local API has no authentication layer. Keep port `8080` restricted to the machine or a trusted private network; do not expose it directly to the public internet without adding authentication and transport security.
 
 ## Deploy the static site with GitHub Pages
@@ -89,6 +123,8 @@ If the repository or Pages site is public, do not put private purchase backups, 
 Use the app's **Export data** button to save a JSON backup. Use **Import data** to restore it into the SQLite database through the Docker app.
 
 The current local migration backup is stored at `migration-backup.json` for local recovery only. It is ignored by Git, but is copied into the local Docker image as a first-start seed. The SQLite database itself is ignored by Git and remains in `data/`.
+
+The backup companion writes `shell_tracker-YYYY-MM-DD.sqlite3` and `shell_tracker-YYYY-MM-DD.json` to `/Users/seangorman/Documents/DockerBackups/shottracker`. To recover, stop the stack, preserve the existing `data/` directory, restore a selected SQLite snapshot to `data/shell_tracker.sqlite3`, remove stale `-wal`/`-shm` sidecars if present, and restart the stack. The JSON snapshot can instead be restored through **Import data**.
 
 ## Development checks
 
