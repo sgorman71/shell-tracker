@@ -2,25 +2,17 @@
 
 Prioritized future work. Items are intentionally separate from the current release so the production workflow stays small and reviewable.
 
-## High priority
-
-- [ ] Add authenticated access for any deployment outside a trusted LAN.
-- [ ] Add a documented restore command that validates a backup before replacing the live database.
-- [ ] Add automated tests for inventory allocation, legacy `source` normalization, import validation, and backup retention.
-- [ ] Add a backup status indicator showing the last successful snapshot and backup directory state.
-- [ ] Add a database schema/version migration mechanism before further payload changes.
-
 ## Medium priority
 
-- [ ] Add purchase editing instead of requiring delete-and-recreate.
 - [ ] Add filtering by retailer, product, shot size, and date range.
 - [ ] Add configurable backup time and retention through `.env` documentation.
-- [ ] Add CSV export for spreadsheet analysis.
 - [ ] Add a printable purchase and cost summary.
 - [ ] Add a maintenance threshold view based on consumed rounds, with manufacturer/service guidance taking precedence.
+- [ ] Add a documented restore command that validates a backup before replacing the live database.
 
 ## Low priority / exploration
 
+- [ ] Add automated tests for inventory allocation, legacy `source` normalization, import validation, and backup retention.
 - [ ] Add optional per-session consumption entries while keeping the purchase-only workflow as the default.
 - [ ] Add product-level price history comparisons across retailers.
 - [ ] Add configurable units and currency formatting.
@@ -32,6 +24,13 @@ Prioritized future work. Items are intentionally separate from the current relea
 - [x] SQLite persistence shared across browsers using Docker volume storage.
 - [x] Inventory-aware consumption estimates.
 - [x] Retailer field and recent-purchase retailer display.
-- [x] Spend and cost-per-round charts.
+- [x] Spend, cost-per-round, cost-per-box, and completed-month consumption charts.
+- [x] Chart hover/focus tooltips with exact dates and values.
+- [x] Compact dashboard layout with combined consumption and load-mix tile.
 - [x] Dark mode and approved three-shell logo.
 - [x] Rolling five-day SQLite and JSON backups.
+- [x] Backup status indicator with a 24-hour stale threshold.
+- [x] SQLite schema metadata and idempotent startup migrations.
+- [x] Purchase editing with stable record IDs and latest-state-only behavior.
+- [x] Purchase-only CSV export with stable columns and CSV escaping.
+- [x] Case-level consumption checkpoints with monthly estimated historical inventory rows.

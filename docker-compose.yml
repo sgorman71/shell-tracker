@@ -7,6 +7,9 @@ services:
       - "8080:8080"
     volumes:
       - ./data:/app/data
+      - ${SHOT_TRACKER_BACKUP_DIR:-../../DockerBackups/shottracker}:/app/backups:ro
+    environment:
+      SHELL_TRACKER_BACKUP_DIR: /app/backups
     restart: unless-stopped
 
   shell-tracker-backup:
