@@ -3,7 +3,7 @@ import os
 import re
 import sqlite3
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -13,7 +13,81 @@ BACKUP_DIR = Path(os.environ.get("SHELL_TRACKER_BACKUP_DIR", "/app/backups"))
 INTERVAL_SECONDS = max(60, int(os.environ.get("SHELL_TRACKER_BACKUP_INTERVAL_SECONDS", "86400")))
 RETENTION_DAYS = max(1, int(os.environ.get("SHELL_TRACKER_BACKUP_RETENTION_DAYS", "5")))
 BACKUP_NAME = "shell_tracker"
+STATUS_NAME = f"{BACKUP_NAME}-backup-status.json"
+STALE_AFTER_SECONDS = 24 * 60 * 60
 DATE_PATTERN = re.compile(r"^shell_tracker-(\d{4}-\d{2}-\d{2})\.(sqlite3|json)$")
+
+
+def utc_now():
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def status_path():
+    return BACKUP_DIR / STATUS_NAME
+
+
+def read_status():
+    try:
+        return json.loads(status_path().read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {
+            "status_version": 1,
+            "last_successful_sqlite_backup_at": None,
+            "last_successful_json_backup_at": None,
+            "last_backup_date": None,
+            "retained_backup_count": 0,
+            "retention_days": RETENTION_DAYS,
+            "stale_after_seconds": STALE_AFTER_SECONDS,
+            "last_error": None,
+        }
+
+
+def write_status(status):
+    temporary = BACKUP_DIR / f".{STATUS_NAME}.tmp"
+    temporary.write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(status_path())
+
+
+def retained_backup_count():
+    dates = set()
+    for path in BACKUP_DIR.iterdir():
+        match = DATE_PATTERN.match(path.name)
+        if match:
+            dates.add(match.group(1))
+    return len(dates)
+
+
+def record_error(error):
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    status = read_status()
+    status.update(
+        {
+            "status_version": 1,
+            "retention_days": RETENTION_DAYS,
+            "stale_after_seconds": STALE_AFTER_SECONDS,
+            "retained_backup_count": retained_backup_count(),
+            "last_error": {"at": utc_now(), "message": str(error)},
+        }
+    )
+    write_status(status)
+
+
+def record_success(backup_date):
+    timestamp = utc_now()
+    status = read_status()
+    status.update(
+        {
+            "status_version": 1,
+            "last_successful_sqlite_backup_at": timestamp,
+            "last_successful_json_backup_at": timestamp,
+            "last_backup_date": backup_date,
+            "retained_backup_count": retained_backup_count(),
+            "retention_days": RETENTION_DAYS,
+            "stale_after_seconds": STALE_AFTER_SECONDS,
+            "last_error": None,
+        }
+    )
+    write_status(status)
 
 
 def read_state(connection):
@@ -26,15 +100,27 @@ def read_state(connection):
     setting = connection.execute(
         "SELECT value FROM settings WHERE key = 'inventoryCases'"
     ).fetchone()
+    checkpoints = [
+        dict(row)
+        for row in connection.execute(
+            "SELECT id, checkpoint_date AS date, cases, source, note "
+            "FROM inventory_checkpoints ORDER BY checkpoint_date ASC, id ASC"
+        )
+    ] if connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_checkpoints'"
+    ).fetchone() else []
     return {
         "purchases": purchases,
         "inventoryCases": int(setting[0]) if setting else 0,
+        "inventoryCheckpoints": checkpoints,
     }
 
 
 def backup_once():
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     if not DB_PATH.exists():
+        error = FileNotFoundError(f"Database not found at {DB_PATH}")
+        record_error(error)
         print(f"Waiting for database at {DB_PATH}", flush=True)
         return False
 
@@ -44,6 +130,7 @@ def backup_once():
     source_uri = f"file:{DB_PATH}?mode=ro"
 
     with sqlite3.connect(source_uri, uri=True) as source:
+        source.row_factory = sqlite3.Row
         with sqlite3.connect(temporary) as target:
             source.backup(target)
         state = read_state(source)
@@ -54,6 +141,7 @@ def backup_once():
     json_temporary.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     json_temporary.replace(json_destination)
     prune_backups()
+    record_success(stamp)
     print(f"Backup complete: {destination.name} and {json_destination.name}", flush=True)
     return True
 
@@ -77,5 +165,9 @@ if __name__ == "__main__":
         try:
             backup_once()
         except Exception as error:
+            try:
+                record_error(error)
+            except Exception as status_error:
+                print(f"Could not write backup status: {status_error}", flush=True)
             print(f"Backup failed: {error}", flush=True)
         time.sleep(INTERVAL_SECONDS)

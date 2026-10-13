@@ -11,9 +11,21 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+- Added cost-per-box and completed-calendar-month consumption charts to the Overview.
+- Added explicit hover/focus tooltips for chart points and spend bars, removing duplicate native SVG tooltip behavior.
+- Combined consumption pace, checkpoint history, and load mix into one wider Overview tile.
+- Improved dashboard column sizing so tiles no longer stretch into large blank areas.
+- Corrected dark-mode contrast for chart tooltips and the shell-average summary pill.
 - Removed the GitHub Pages workflow because this private repository's current plan does not support Pages; Docker remains the supported deployment.
 - Added a daily backup companion container that writes SQLite and JSON snapshots to the host backup folder and retains five days of history.
 - Added a dedicated retailer field to purchase records and the Purchases table, with legacy seller/source values migrated automatically.
+- Added SQLite schema metadata and idempotent startup migrations.
+- Added a backup status API and Overview indicator that marks backups stale after 24 hours.
+- Added stable-ID purchase editing with latest-state-only behavior.
+- Added purchase-only CSV export with stable columns and proper escaping.
+- Switched the shared SQLite deployment from WAL to the rollback journal to avoid cross-container journal-lock errors with the backup worker.
+- Added case-level consumption checkpoints with monthly estimated historical inventory rows.
+- Replaced the inventory dropdown with a Record consumption dialog that records checkpoint date and cases remaining.
 
 ## [1.0.0] — 2026-10-08
 

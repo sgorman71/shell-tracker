@@ -11,10 +11,16 @@ See [BACKLOG.md](BACKLOG.md) for planned work and the current priority list.
 - Records purchase date, retailer, brand, product, shot size, load weight, shell length, velocity, dram equivalent, package quantity, rounds, and total cost.
 - Tracks cases currently in inventory and subtracts them from consumed-round totals.
 - Calculates total spend, consumed rounds, average purchase cost per round, and average monthly consumption.
-- Shows spend by month, exact dollar values on spend bars, cost per round over time, recent purchases, and consumed load mix.
+- Shows spend by month, exact dollar values on spend bars, cost per round over time, cost per 25-round box over time, and estimated consumption by completed calendar month.
+- Provides hover and keyboard-focus tooltips for chart points and spend bars with exact dates and values.
+- Combines consumption pace, checkpoint history, and consumed load mix into a single wider Overview tile.
 - Supports JSON export and import for backups and migrations.
-- Includes a dark-mode interface optimized for the purchase form.
+- Supports purchase-only CSV export for spreadsheet analysis.
+- Supports editing existing purchases by stable record ID.
+- Supports case-level consumption checkpoints with monthly historical estimates.
+- Includes a dark-mode interface with coordinated contrast for forms, chart tooltips, and summary pills.
 - Creates daily SQLite and JSON backups in `/Users/seangorman/Documents/DockerBackups/shottracker`, retaining the five most recent backup dates.
+- Shows backup status in the Overview page; a backup is considered stale after 24 hours.
 
 The application uses a small Python HTTP server with SQLite. Purchase data and inventory settings are stored in `data/shell_tracker.sqlite3`, which is mounted outside the container so every browser connecting to the same Docker service sees the same records. The browser only stores presentation preferences such as the theme.
 
@@ -26,7 +32,8 @@ Browser
   ▼
 Python ThreadingHTTPServer (server.py)
   ├── Static frontend: dist/index.html and dist/assets/
-  └── JSON API: GET/PUT /api/state and GET /healthz
+  ├── JSON API: GET/PUT /api/state and GET /healthz
+  └── Read-only backup status: GET /api/backup-status
        │
        ▼
 SQLite: data/shell_tracker.sqlite3
@@ -37,7 +44,7 @@ SQLite: data/shell_tracker.sqlite3
        └── Five-day retention pruning
 ```
 
-The SQLite database has a `purchases` table containing one JSON payload per purchase and a `settings` table containing application settings such as `inventoryCases`. Legacy records using `source` are normalized to the current `retailer` field.
+The SQLite database has a `schema_metadata` table for ordered migrations, a `purchases` table containing one JSON payload per purchase, an `inventory_checkpoints` table for confirmed case-count checkpoints, and a `settings` table containing application settings such as `inventoryCases`. Legacy records using `source` are normalized to the current `retailer` field during startup migrations. The app uses SQLite's standard rollback journal rather than WAL because the backup companion reads the same bind-mounted database from a separate container.
 
 ## Project layout
 
@@ -91,10 +98,12 @@ The first container start seeds the database from the local `migration-backup.js
 
 1. Select **Add purchase** and enter the required load specifications: brand, product, shot size, weight, length, velocity, and dram equivalent.
 2. Enter the package type, package quantity, rounds per package, total paid, date, and retailer.
-3. Set **Cases currently in inventory** on the Overview page whenever unopened cases remain on the shelf.
-4. Use the Overview charts and recent-purchase tile to review spend, unit cost, and estimated consumption.
+3. Select **Record consumption** whenever you check your shelves. Enter the checkpoint date and the number of cases remaining.
+4. Use the Overview charts and checkpoint timeline to review spend, cost per round, cost per box, and estimated consumption.
 
-Consumption is an estimate based on purchases minus the cases currently in inventory. The app intentionally does not require guns, ranges, or individual shooting sessions.
+Consumption is an estimate based on purchases minus the cases recorded at the latest inventory checkpoint. Monthly historical checkpoint rows are generated for smoothing and are labeled as estimated; they are not treated as real purchase records. The consumption-over-time chart excludes an incomplete current month so a partial period is not compared with completed calendar months. A checkpoint on the final day of a month can be included as a completed month. The app intentionally does not require guns, ranges, or individual shooting sessions.
+
+The cost-per-box chart treats a case as ten 25-round boxes. For a case purchase, the displayed box cost is the purchase total divided by ten times the number of cases. Box purchases are used directly; other package types fall back to total rounds divided by 25.
 
 The local API has no authentication layer. Keep port `8080` restricted to the machine or a trusted private network; do not expose it directly to the public internet without adding authentication and transport security.
 
@@ -110,7 +119,9 @@ Use the app's **Export data** button to save a JSON backup. Use **Import data** 
 
 The current local migration backup is stored at `migration-backup.json` for local recovery only. It is ignored by Git, but is copied into the local Docker image as a first-start seed. The SQLite database itself is ignored by Git and remains in `data/`.
 
-The backup companion writes `shell_tracker-YYYY-MM-DD.sqlite3` and `shell_tracker-YYYY-MM-DD.json` to `/Users/seangorman/Documents/DockerBackups/shottracker`. To recover, stop the stack, preserve the existing `data/` directory, restore a selected SQLite snapshot to `data/shell_tracker.sqlite3`, remove stale `-wal`/`-shm` sidecars if present, and restart the stack. The JSON snapshot can instead be restored through **Import data**.
+The backup companion writes `shell_tracker-YYYY-MM-DD.sqlite3`, `shell_tracker-YYYY-MM-DD.json`, and `shell_tracker-backup-status.json` to `/Users/seangorman/Documents/DockerBackups/shottracker`. The Overview page reads the status file through `/api/backup-status` and reports the latest successful snapshot as current for 24 hours. To recover, stop the stack, preserve the existing `data/` directory, restore a selected SQLite snapshot to `data/shell_tracker.sqlite3`, remove stale `-wal`/`-shm` sidecars if present, and restart the stack. The JSON snapshot can instead be restored through **Import data**.
+
+The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. The current schema version is included in `/healthz`.
 
 ## Development checks
 
