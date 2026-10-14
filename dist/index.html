@@ -40,7 +40,7 @@
     .btn-lime { background:var(--lime); color:#0d1b2a; }
     .btn-quiet { background:var(--card); border:1px solid var(--line); color:var(--ink); }
     .btn-danger { background:#fff0f0; color:var(--red); }
-    .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:16px; }
+    .metrics { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:16px; }
     .metric { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:19px; box-shadow:var(--shadow); min-height:125px; }
     .metric .label { color:var(--muted); text-transform:uppercase; letter-spacing:.1em; font-weight:800; font-size:10px; }
     .metric .value { font-size:31px; line-height:1.15; font-weight:850; letter-spacing:-.04em; margin-top:16px; }
@@ -138,6 +138,7 @@
     body.dark input, body.dark select, body.dark textarea { background:#172d3f; border-color:#3b596b; color:var(--ink); }
     body.dark input::placeholder, body.dark textarea::placeholder { color:#91a8b5; }
     body.dark input:focus, body.dark select:focus, body.dark textarea:focus { border-color:var(--blue); box-shadow:0 0 0 3px rgba(121,201,227,.18); }
+    @media (max-width:1100px) { .metrics { grid-template-columns:repeat(3,1fr); } }
     @media (max-width:900px) { .shell { grid-template-columns:1fr; } aside { padding:15px 16px; gap:15px; } .brand { justify-content:center; } nav { display:flex; overflow:auto; } nav button { white-space:nowrap; } .side-note { display:none; } main { padding-top:26px; } .metrics { grid-template-columns:repeat(2,1fr); } .grid { grid-template-columns:1fr; } }
     @media (max-width:560px) { .topline { display:block; } .actions { justify-content:flex-start; margin-top:19px; } .metrics { gap:9px; } .metric { padding:14px; min-height:111px; } .metric .value { font-size:25px; margin-top:12px; } .form-grid { grid-template-columns:1fr; } .full { grid-column:auto; } }
   </style>
@@ -215,7 +216,7 @@
     function renderOverview(){
       const spent=totalSpent(), consumed=totalConsumed(), months=monthsSinceFirstPurchase(), avg=totalPurchased()?spent/totalPurchased():0, monthly=consumed&&months?consumed/months:0, cases=totalCases(), firstDate=data.purchases.map(p=>p.date).filter(Boolean).sort()[0];
       const currentCheckpoint=latestCheckpoint();
-      document.getElementById('metrics').innerHTML=[['Rounds consumed',consumed.toLocaleString(),consumed?(firstDate?'Since '+dateFmt(firstDate):'Purchased rounds minus inventory'):'Add your first purchase'],['Total spend',spent?money(spent):'—',consumed?data.purchases.length+' purchase'+(data.purchases.length===1?'':'s'):'Waiting for purchase data'],['Avg purchase cost / round',totalPurchased()?money(avg):'—',totalPurchased()?money(spent)+' across purchased rounds':'Waiting for purchase data'],['Avg monthly consumption',monthly?Math.round(monthly).toLocaleString():'—',monthly?'rounds per month since first purchase':'Add dated purchases to calculate']].map(x=>`<div class="metric"><div class="label">${x[0]}</div><div class="value">${x[1]}</div><div class="detail">${x[2]}</div></div>`).join('');
+      document.getElementById('metrics').innerHTML=[['Rounds consumed',consumed.toLocaleString(),consumed?(firstDate?'Since '+dateFmt(firstDate):'Purchased rounds minus inventory'):'Add your first purchase'],['Total spend',spent?money(spent):'—',consumed?data.purchases.length+' purchase'+(data.purchases.length===1?'':'s'):'Waiting for purchase data'],['Avg purchase cost / round',totalPurchased()?money(avg):'—',totalPurchased()?money(spent)+' across purchased rounds':'Waiting for purchase data'],['Avg monthly consumption',monthly?Math.round(monthly).toLocaleString():'—',monthly?'rounds per month since first purchase':'Add dated purchases to calculate'],['Cases in inventory',inventoryCaseCount().toLocaleString(),currentCheckpoint?'As of '+dateFmt(currentCheckpoint.date):'Record an inventory checkpoint']].map(x=>`<div class="metric"><div class="label">${x[0]}</div><div class="value">${x[1]}</div><div class="detail">${x[2]}</div></div>`).join('');
       document.getElementById('avgCostPill').textContent=totalPurchased()?money(spent/totalPurchased())+' / shell avg':'No purchases yet';
       const spendByMonth={}; data.purchases.forEach(p=>{const k=(p.date||'').slice(0,7)||'Undated';spendByMonth[k]=(spendByMonth[k]||0)+Number(p.total||0)});const keys=Object.keys(spendByMonth).sort().slice(-6), max=Math.max(...keys.map(k=>spendByMonth[k]),1);
       document.getElementById('spendChart').innerHTML=keys.length?keys.map(k=>{const tooltip=`${k==='Undated'?'Undated':new Date(k+'-15').toLocaleDateString('en-US',{month:'long',year:'numeric'})} · ${money(spendByMonth[k])}`;return `<div class="bar" role="img" aria-label="${esc(tooltip)}" data-tooltip="${esc(tooltip)}" style="height:${Math.max(4,spendByMonth[k]/max*145)}px"><b>${money(spendByMonth[k])}</b><span>${k==='Undated'?'—':new Date(k+'-15').toLocaleDateString('en-US',{month:'short'})}</span></div>`}).join(''):'<div class="empty" style="width:100%;align-self:center"><strong>No spend data yet</strong>Add a purchase to see your price trend.</div>';
