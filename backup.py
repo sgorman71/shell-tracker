@@ -109,10 +109,19 @@ def read_state(connection):
     ] if connection.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_checkpoints'"
     ).fetchone() else []
+    preferences = [
+        {"id": row["id"], **json.loads(row["payload"])}
+        for row in connection.execute(
+            "SELECT id, payload FROM preferences ORDER BY position ASC, id ASC"
+        )
+    ] if connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='preferences'"
+    ).fetchone() else []
     return {
         "purchases": purchases,
         "inventoryCases": int(setting[0]) if setting else 0,
         "inventoryCheckpoints": checkpoints,
+        "preferences": preferences,
     }
 
 

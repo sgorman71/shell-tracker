@@ -17,6 +17,9 @@ See [BACKLOG.md](BACKLOG.md) for planned work and the current priority list.
 - Supports JSON export and import for backups and migrations.
 - Supports purchase-only CSV export for spreadsheet analysis.
 - Supports editing existing purchases by stable record ID.
+- Maintains an ordered Preference list and requires every purchase to link to one preference.
+- Backfills missing preference records from existing purchases and appends new inferred preferences to the bottom of the list.
+- Shows purchase preference order, load, model/part number, specifications, retailer, compact package quantity, totals, and unit cost in separate Purchases columns.
 - Supports case-level consumption checkpoints with monthly historical estimates.
 - Includes a dark-mode interface with coordinated contrast for forms, chart tooltips, and summary pills.
 - Creates daily SQLite and JSON backups in `/Users/seangorman/Documents/DockerBackups/shottracker`, retaining the five most recent backup dates.
@@ -44,7 +47,9 @@ SQLite: data/shell_tracker.sqlite3
        └── Five-day retention pruning
 ```
 
-The SQLite database has a `schema_metadata` table for ordered migrations, a `purchases` table containing one JSON payload per purchase, an `inventory_checkpoints` table for confirmed case-count checkpoints, and a `settings` table containing application settings such as `inventoryCases`. Legacy records using `source` are normalized to the current `retailer` field during startup migrations. The app uses SQLite's standard rollback journal rather than WAL because the backup companion reads the same bind-mounted database from a separate container.
+The SQLite database has a `schema_metadata` table for ordered migrations, a `purchases` table containing one JSON payload per purchase plus a `preference_id` foreign key, a `preferences` table containing the ordered preferred-load rows, an `inventory_checkpoints` table for confirmed case-count checkpoints, and a `settings` table containing application settings such as `inventoryCases`. Legacy records using `source` are normalized to the current `retailer` field during startup migrations. The app uses SQLite's standard rollback journal rather than WAL because the backup companion reads the same bind-mounted database from a separate container.
+
+Purchase-to-preference linking is intentional: a preference is the reusable identity for a load, including its model or part number, while a purchase records when, where, and how much of that load was bought. The API validates that each purchase references an existing preference, and the purchase form requires a preference selection before saving. Existing purchases are reconciled at startup; if no matching preference exists, the app creates one from the purchase details and places it at the end of the ordered list. Linked preferences cannot be deleted from the UI.
 
 ## Project layout
 
@@ -96,10 +101,12 @@ The first container start seeds the database from the local `migration-backup.js
 
 ### Using the tracker
 
-1. Select **Add purchase** and enter the required load specifications: brand, product, shot size, weight, length, velocity, and dram equivalent.
-2. Enter the package type, package quantity, rounds per package, total paid, date, and retailer.
-3. Select **Record consumption** whenever you check your shelves. Enter the checkpoint date and the number of cases remaining.
-4. Use the Overview charts and checkpoint timeline to review spend, cost per round, cost per box, and estimated consumption.
+1. Open **Preference** and add or confirm the preferred load, including brand, model or part number, gauge, shot, payload, and velocity. Move rows up or down to establish the preference order.
+2. Select **Add purchase**, choose the matching preference, and enter the required purchase load specifications: brand, product, shot size, weight, length, velocity, and dram equivalent.
+3. Enter the package type, package quantity, rounds per package, total paid, date, and retailer.
+4. Review the Purchases table. `Pref #`, `Load`, `Model`, and `Specs` are intentionally separate so the reusable preference identity is not confused with purchase-specific details. Packages are shown compactly as amount by package size, for example `2 X 250`.
+5. Select **Record consumption** whenever you check your shelves. Enter the checkpoint date and the number of cases remaining.
+6. Use the Overview charts and checkpoint timeline to review spend, cost per round, cost per box, and estimated consumption.
 
 Consumption is an estimate based on purchases minus the cases recorded at the latest inventory checkpoint. Monthly historical checkpoint rows are generated for smoothing and are labeled as estimated; they are not treated as real purchase records. The consumption-over-time chart excludes an incomplete current month so a partial period is not compared with completed calendar months. A checkpoint on the final day of a month can be included as a completed month. The app intentionally does not require guns, ranges, or individual shooting sessions.
 
@@ -121,7 +128,7 @@ The current local migration backup is stored at `migration-backup.json` for loca
 
 The backup companion writes `shell_tracker-YYYY-MM-DD.sqlite3`, `shell_tracker-YYYY-MM-DD.json`, and `shell_tracker-backup-status.json` to `/Users/seangorman/Documents/DockerBackups/shottracker`. The Overview page reads the status file through `/api/backup-status` and reports the latest successful snapshot as current for 24 hours. To recover, stop the stack, preserve the existing `data/` directory, restore a selected SQLite snapshot to `data/shell_tracker.sqlite3`, remove stale `-wal`/`-shm` sidecars if present, and restart the stack. The JSON snapshot can instead be restored through **Import data**.
 
-The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. The current schema version is included in `/healthz`.
+The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. Migration 5 adds the purchase-to-preference foreign-key relationship and reconciles legacy purchases. The current schema version is included in `/healthz`.
 
 ## Development checks
 

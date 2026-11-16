@@ -4,6 +4,7 @@ Prioritized future work. Items are intentionally separate from the current relea
 
 ## Medium priority
 
+- [ ] Add a lighting-context field to consumption checkpoints (daylight or artificial lights); when a checkpoint is recorded after local sunset, ask the user to identify the lighting condition.
 - [ ] Add filtering by retailer, product, shot size, and date range.
 - [ ] Add configurable backup time and retention through `.env` documentation.
 - [ ] Add a printable purchase and cost summary.
@@ -33,4 +34,6 @@ Prioritized future work. Items are intentionally separate from the current relea
 - [x] SQLite schema metadata and idempotent startup migrations.
 - [x] Purchase editing with stable record IDs and latest-state-only behavior.
 - [x] Purchase-only CSV export with stable columns and CSV escaping.
+- [x] Relational purchase-to-preference binding with startup backfill, required purchase selection, and protection for linked preferences.
+- [x] Purchases table cleanup with separate preference order, load, model, specs, retailer, package amount/size, totals, and unit-cost columns.
 - [x] Case-level consumption checkpoints with monthly estimated historical inventory rows.

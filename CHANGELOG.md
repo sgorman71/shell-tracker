@@ -11,6 +11,9 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+- Added a persisted Preference section with ordered preferred-load rows and add, edit, delete, and move controls for brand, model/part number, gauge, shot, payload, and velocity.
+- Linked every purchase to a required preference record, backfilled the existing Gun Club purchase with Remington model `GC12L8 / 20230`, and added preference selection to purchase entry.
+- Separated Purchases columns into preference order, load, model, specifications, retailer, package amount/size, totals, and unit cost; compacted package display to formats such as `2 X 250` and kept row actions on one line.
 - Added cost-per-box and completed-calendar-month consumption charts to the Overview.
 - Added explicit hover/focus tooltips for chart points and spend bars, removing duplicate native SVG tooltip behavior.
 - Combined consumption pace, checkpoint history, and load mix into one wider Overview tile.

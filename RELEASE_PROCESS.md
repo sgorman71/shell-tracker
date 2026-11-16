@@ -16,6 +16,7 @@ This process does not change the current application version or rewrite existing
 3. Review `CHANGELOG.md` and move completed `Unreleased` entries into a dated release section.
 4. Confirm that `data/`, `.env`, migration backups, and generated caches remain excluded from commits.
 5. Verify that backup and restore behavior is documented for the deployment being released.
+6. For changes involving purchases or preferences, verify that every purchase has a valid preference reference, that any inferred preference is appended rather than reordered, and that the Purchases table keeps load, model, specifications, package quantity, and row actions readable at the supported viewport sizes.
 
 ## Version and tag policy
 
@@ -37,6 +38,8 @@ git push origin main --follow-tags
 ```
 
 Create the GitHub Release from that tag and use the matching changelog section as its notes. Include any data migration, backup, Docker, or configuration instructions.
+
+When a release adds or changes a SQLite migration, call out the migration number and the relationship or data-preservation behavior in the changelog and README. Do not rely on the seed backup to describe an upgrade: an existing database is authoritative and must be validated after startup.
 
 ## Rollback
 
