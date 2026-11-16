@@ -27,6 +27,38 @@ See [BACKLOG.md](BACKLOG.md) for planned work and the current priority list.
 
 The application uses a small Python HTTP server with SQLite. Purchase data and inventory settings are stored in `data/shell_tracker.sqlite3`, which is mounted outside the container so every browser connecting to the same Docker service sees the same records. The browser only stores presentation preferences such as the theme.
 
+## UX and interaction model
+
+Shell Tracker is designed as a low-friction personal inventory and price-analysis tool. The user records purchases and occasional shelf-count checkpoints; the application derives consumption and cost metrics from those facts. It deliberately does not require a gun list, range visits, or an entry for every shooting session.
+
+- **Overview** is the read-first dashboard. It answers how much has been spent, how many rounds have been consumed, how many cases remain, how pricing is changing, and how consumption is trending. The charts are explanatory rather than data-entry surfaces; hover or keyboard focus reveals the exact value behind a point or bar.
+- **Purchases** is the factual acquisition ledger. Each row represents a purchase event and keeps the reusable `Pref #` link separate from the purchased `Load`, `Model`, `Specs`, retailer, package amount and size, rounds, total, and unit cost. Edit and delete actions stay with the row so corrections can be made without re-entering the record.
+- **Preference** is the ordered load catalog. It captures the preferred loads and their model or part numbers once, keeps the user's logical order, and supplies the required relationship when a purchase is entered. Clicking a model or part number opens targeted search links for TargetSportsUSA, MidwayUSA, and Google.
+- **Record consumption** is the only inventory-adjustment workflow. A checkpoint records the number of cases physically remaining on a date. Purchases add inventory; checkpoints change the observed inventory level; consumed rounds are calculated from the difference rather than from manual shot-by-shot logging.
+- **Dark mode** is the default visual direction for long-running use. Text, form controls, chart tooltips, summary pills, dialogs, and status indicators use coordinated contrast so the interface remains readable without excessive brightness.
+
+### Screenshots
+
+The screenshots below show the intended dark-mode experience and the separation between analysis, purchase records, and reusable preferences.
+
+#### Overview: analyze the current state
+
+![Shell Tracker Overview dashboard](docs/screenshots/overview.png)
+
+The Overview keeps the high-value summary at the top, followed by spend and price trends, recent purchases, and consumption analysis. The `Cases in inventory` tile reflects the latest confirmed checkpoint.
+
+#### Purchases: record the acquisition facts
+
+![Shell Tracker Purchases table](docs/screenshots/purchases.png)
+
+The Purchases table is intentionally explicit: preference order, load, model, specs, retailer, package amount by package size, rounds, cost, and row-level actions are separate so similarly formatted load details are not ambiguous.
+
+#### Preference: maintain the ordered load catalog
+
+![Shell Tracker Preference table](docs/screenshots/preferences.png)
+
+The Preference table makes the logical order visible. Model and part numbers are interactive search entry points, while the arrow controls change the order used by linked purchases.
+
 ## Functional architecture
 
 ```text
@@ -55,6 +87,7 @@ Purchase-to-preference linking is intentional: a preference is the reusable iden
 
 ```text
 dist/index.html                 Main application (single-page static site)
+docs/screenshots/               README UX screenshots
 Dockerfile                      Python/SQLite container image
 docker-compose.yml              Local Docker deployment
 server.py                       SQLite API and static-file server
