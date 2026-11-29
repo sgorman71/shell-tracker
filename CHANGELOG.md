@@ -11,6 +11,8 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+- Removed Dram Equivalent as a stored field; it is no longer collected, displayed, exported, or persisted. Existing database records are cleaned by migration 6.
+- Simplified purchase entry so selecting a Preference supplies the load specifications; removed redundant Product and repeated load fields from the add/edit purchase form.
 - Added README UX documentation with Overview, Purchases, and Preference screenshots and explanations of the intended data-entry and analysis flow.
 - Added a persisted Preference section with ordered preferred-load rows and add, edit, delete, and move controls for brand, model/part number, gauge, shot, payload, and velocity.
 - Linked every purchase to a required preference record, backfilled the existing Gun Club purchase with Remington model `GC12L8 / 20230`, and added preference selection to purchase entry.
@@ -36,7 +38,7 @@ All notable changes to Shell Tracker are recorded here.
 Initial versioned release.
 
 - Added 12-gauge clay-sports purchase tracking.
-- Added required load specifications: brand, product, shot size, weight, length, velocity, and dram equivalent.
+- Added required load specifications: brand, product, shot size, weight, length, and velocity.
 - Added inventory-aware consumption calculations using cases currently in inventory.
 - Added spend-over-time and cost-per-round analysis.
 - Added JSON import/export for browser-local data migration.

@@ -14,7 +14,7 @@ DATA_DIR = Path(os.environ.get("SHELL_TRACKER_DATA_DIR", ROOT / "data"))
 DB_PATH = DATA_DIR / "shell_tracker.sqlite3"
 SEED_PATH = ROOT / "migration-backup.json"
 PORT = int(os.environ.get("PORT", "8080"))
-CURRENT_SCHEMA_VERSION = 5
+CURRENT_SCHEMA_VERSION = 6
 BACKUP_DIR = Path(os.environ.get("SHELL_TRACKER_BACKUP_DIR", ROOT / "backups"))
 BACKUP_STATUS_PATH = BACKUP_DIR / "shell_tracker-backup-status.json"
 BACKUP_STALE_AFTER_SECONDS = 24 * 60 * 60
@@ -22,6 +22,7 @@ BACKUP_STALE_AFTER_SECONDS = 24 * 60 * 60
 
 def normalize_purchase(purchase):
     normalized = dict(purchase)
+    normalized.pop("dramEquivalent", None)
     if not normalized.get("retailer") and normalized.get("source"):
         normalized["retailer"] = normalized["source"]
     return normalized
@@ -108,12 +109,27 @@ def migration_005_link_purchases_to_preferences(connection):
         )
 
 
+def migration_006_remove_dram_equivalent(connection):
+    for table in ("purchases", "preferences"):
+        rows = connection.execute(f"SELECT id, payload FROM {table}").fetchall()
+        for row in rows:
+            payload = json.loads(row["payload"])
+            if "dramEquivalent" not in payload:
+                continue
+            payload.pop("dramEquivalent", None)
+            connection.execute(
+                f"UPDATE {table} SET payload = ? WHERE id = ?",
+                (json.dumps(payload), row["id"]),
+            )
+
+
 MIGRATIONS = (
     (1, migration_001_create_base_tables),
     (2, migration_002_normalize_retailers),
     (3, migration_003_create_inventory_checkpoints),
     (4, migration_004_create_preferences),
     (5, migration_005_link_purchases_to_preferences),
+    (6, migration_006_remove_dram_equivalent),
 )
 
 
@@ -166,6 +182,7 @@ def ensure_purchase_preferences(connection):
                 "gauge": "12",
                 "shot": purchase.get("shotSize", ""),
                 "payload": purchase.get("loadWeight", ""),
+                "length": purchase.get("length", ""),
                 "velocity": f"{purchase.get('velocity')} fps" if purchase.get("velocity") else "",
             }
             connection.execute(
@@ -173,6 +190,18 @@ def ensure_purchase_preferences(connection):
                 (preference_id, next_position, json.dumps(preferences[preference_id])),
             )
             next_position += 1
+        else:
+            preference = preferences[preference_id]
+            changed = False
+            for key in ("length",):
+                if not preference.get(key) and purchase.get(key):
+                    preference[key] = purchase[key]
+                    changed = True
+            if changed:
+                connection.execute(
+                    "UPDATE preferences SET payload = ? WHERE id = ?",
+                    (json.dumps(preference), preference_id),
+                )
         purchase["preferenceId"] = preference_id
         connection.execute(
             "UPDATE purchases SET preference_id = ?, payload = ? WHERE id = ?",
@@ -348,8 +377,12 @@ def write_state(payload):
         for preference in preferences:
             preference_id = str(preference.get("id") or uuid.uuid4())
             preference_ids.add(preference_id)
+            preference_payload = {
+                key: value for key, value in preference.items() if key != "id"
+            }
+            preference_payload.pop("dramEquivalent", None)
             normalized_preferences.append(
-                (preference_id, {key: value for key, value in preference.items() if key != "id"})
+                (preference_id, preference_payload)
             )
         for purchase in purchases:
             preference_id = str(purchase.get("preferenceId") or "")
