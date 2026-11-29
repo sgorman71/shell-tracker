@@ -11,12 +11,18 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+- Restricted Profile gauge values to `.410`, `12`, `20`, and `28` in the form, display, and saved data.
+- Fixed Profile editing for shell length dropdowns and added extra right padding to dropdown arrows.
+- Standardized purchase cost entry and storage to two decimal places, including the purchase form and existing records.
+- Made linked Profiles authoritative for purchase load identity and removed stale legacy `Other` product labels.
+- Enforced the purchase-to-Profile relationship at the database level with a required foreign key.
+- Normalized load measurements across stored data and forms: numeric gauge, shot, and FPS velocity; controlled payload and shell-length choices; and `#` formatting for displayed shot numbers.
 - Removed Dram Equivalent as a stored field; it is no longer collected, displayed, exported, or persisted. Existing database records are cleaned by migration 6.
-- Simplified purchase entry so selecting a Preference supplies the load specifications; removed redundant Product and repeated load fields from the add/edit purchase form.
-- Added README UX documentation with Overview, Purchases, and Preference screenshots and explanations of the intended data-entry and analysis flow.
-- Added a persisted Preference section with ordered preferred-load rows and add, edit, delete, and move controls for brand, model/part number, gauge, shot, payload, and velocity.
-- Linked every purchase to a required preference record, backfilled the existing Gun Club purchase with Remington model `GC12L8 / 20230`, and added preference selection to purchase entry.
-- Separated Purchases columns into preference order, load, model, specifications, retailer, package amount/size, totals, and unit cost; compacted package display to formats such as `2 X 250` and kept row actions on one line.
+- Simplified purchase entry so selecting a Profile supplies the load specifications; removed redundant Product and repeated load fields from the add/edit purchase form.
+- Added README UX documentation with Overview, Purchases, and Profiles screenshots and explanations of the intended data-entry and analysis flow.
+- Added a persisted Profiles section with ordered reusable-load rows and add, edit, delete, and move controls for brand, model/part number, gauge, shot, payload, and velocity.
+- Linked every purchase to a required profile record, backfilled the existing Gun Club purchase with Remington model `GC12L8 / 20230`, and added profile selection to purchase entry.
+- Separated Purchases columns into profile order, load, model, specifications, retailer, package amount/size, totals, and unit cost; compacted package display to formats such as `2 X 250` and kept row actions on one line.
 - Added cost-per-box and completed-calendar-month consumption charts to the Overview.
 - Added explicit hover/focus tooltips for chart points and spend bars, removing duplicate native SVG tooltip behavior.
 - Combined consumption pace, checkpoint history, and load mix into one wider Overview tile.

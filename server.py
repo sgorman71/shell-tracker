@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -14,15 +15,76 @@ DATA_DIR = Path(os.environ.get("SHELL_TRACKER_DATA_DIR", ROOT / "data"))
 DB_PATH = DATA_DIR / "shell_tracker.sqlite3"
 SEED_PATH = ROOT / "migration-backup.json"
 PORT = int(os.environ.get("PORT", "8080"))
-CURRENT_SCHEMA_VERSION = 6
+CURRENT_SCHEMA_VERSION = 11
+ALLOWED_GAUGES = (0.41, 12, 20, 28)
 BACKUP_DIR = Path(os.environ.get("SHELL_TRACKER_BACKUP_DIR", ROOT / "backups"))
 BACKUP_STATUS_PATH = BACKUP_DIR / "shell_tracker-backup-status.json"
 BACKUP_STALE_AFTER_SECONDS = 24 * 60 * 60
 
 
+UNICODE_FRACTIONS = {
+    "¼": 0.25,
+    "½": 0.5,
+    "¾": 0.75,
+    "⅐": 1 / 7,
+    "⅛": 0.125,
+    "⅜": 0.375,
+    "⅝": 0.625,
+    "⅞": 0.875,
+}
+
+
+def parse_mixed_number(value):
+    if value is None or value == "":
+        return None
+    if isinstance(value, (int, float)):
+        return int(value) if float(value).is_integer() else float(value)
+    text = re.sub(r"\s*(?:oz|in|fps)\s*$", "", str(value).strip().lower())
+    for character, fraction in UNICODE_FRACTIONS.items():
+        if character in text:
+            whole = text.replace(character, "").strip()
+            match = re.fullmatch(r"[-+]?\d+(?:\.\d+)?", whole)
+            whole_value = float(match.group(0)) if match else 0
+            total = whole_value + fraction
+            return int(total) if total.is_integer() else total
+    match = re.fullmatch(r"(\d+)\s+(\d+)\s*/\s*(\d+)", text)
+    if match:
+        total = int(match.group(1)) + int(match.group(2)) / int(match.group(3))
+        return int(total) if total.is_integer() else total
+    cleaned = re.sub(r"[^0-9.\-]", "", text)
+    if not cleaned or cleaned in {".", "-"}:
+        return None
+    number = float(cleaned)
+    return int(number) if number.is_integer() else number
+
+
+def normalize_load_fields(load):
+    normalized = dict(load)
+    gauge = parse_mixed_number(normalized.get("gauge"))
+    shot = parse_mixed_number(normalized.get("shot", normalized.get("shotSize")))
+    payload = parse_mixed_number(normalized.get("payload", normalized.get("loadWeight")))
+    length = parse_mixed_number(normalized.get("length"))
+    velocity = parse_mixed_number(normalized.get("velocity"))
+    if gauge is not None:
+        normalized["gauge"] = int(gauge)
+    if shot is not None:
+        normalized["shot"] = int(shot)
+        normalized["shotSize"] = int(shot)
+    if payload is not None:
+        normalized["payload"] = payload
+        normalized["loadWeight"] = payload
+    if length is not None:
+        normalized["length"] = length
+    if velocity is not None:
+        normalized["velocity"] = int(velocity)
+    return normalized
+
+
 def normalize_purchase(purchase):
-    normalized = dict(purchase)
+    normalized = normalize_load_fields(purchase)
     normalized.pop("dramEquivalent", None)
+    if normalized.get("total") not in (None, ""):
+        normalized["total"] = round(float(normalized["total"]), 2)
     if not normalized.get("retailer") and normalized.get("source"):
         normalized["retailer"] = normalized["source"]
     return normalized
@@ -123,6 +185,99 @@ def migration_006_remove_dram_equivalent(connection):
             )
 
 
+def migration_007_normalize_load_measurements(connection):
+    for table in ("purchases", "preferences"):
+        rows = connection.execute(f"SELECT id, payload FROM {table}").fetchall()
+        for row in rows:
+            payload = json.loads(row["payload"])
+            normalized = normalize_load_fields(payload)
+            if normalized != payload:
+                connection.execute(
+                    f"UPDATE {table} SET payload = ? WHERE id = ?",
+                    (json.dumps(normalized), row["id"]),
+                )
+
+
+def migration_008_normalize_purchase_costs(connection):
+    rows = connection.execute("SELECT id, payload FROM purchases").fetchall()
+    for row in rows:
+        payload = json.loads(row["payload"])
+        if payload.get("total") in (None, ""):
+            continue
+        normalized = dict(payload)
+        normalized["total"] = round(float(normalized["total"]), 2)
+        if normalized != payload:
+            connection.execute(
+                "UPDATE purchases SET payload = ? WHERE id = ?",
+                (json.dumps(normalized), row["id"]),
+            )
+
+
+def migration_009_canonicalize_linked_purchase_loads(connection):
+    profiles = {
+        row["id"]: json.loads(row["payload"])
+        for row in connection.execute("SELECT id, payload FROM preferences")
+    }
+    rows = connection.execute(
+        "SELECT id, payload, preference_id FROM purchases"
+    ).fetchall()
+    for row in rows:
+        profile = profiles.get(row["preference_id"])
+        if not profile:
+            continue
+        purchase = normalize_purchase(json.loads(row["payload"]))
+        purchase["brand"] = profile.get("brand", purchase.get("brand", ""))
+        purchase["product"] = ""
+        for purchase_key, profile_key in (
+            ("shotSize", "shot"),
+            ("loadWeight", "payload"),
+            ("length", "length"),
+            ("velocity", "velocity"),
+        ):
+            if profile.get(profile_key) is not None:
+                purchase[purchase_key] = profile[profile_key]
+        if purchase != json.loads(row["payload"]):
+            connection.execute(
+                "UPDATE purchases SET payload = ? WHERE id = ?",
+                (json.dumps(purchase), row["id"]),
+            )
+
+
+def migration_010_require_purchase_profile(connection):
+    missing = connection.execute(
+        "SELECT COUNT(*) FROM purchases WHERE preference_id IS NULL"
+    ).fetchone()[0]
+    if missing:
+        raise ValueError("cannot require purchase profiles while unlinked purchases exist")
+    connection.execute(
+        """
+        CREATE TABLE purchases_with_required_profile (
+            id TEXT PRIMARY KEY,
+            payload TEXT NOT NULL,
+            preference_id TEXT NOT NULL REFERENCES preferences(id)
+        )
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO purchases_with_required_profile (id, payload, preference_id)
+        SELECT id, payload, preference_id FROM purchases
+        """
+    )
+    connection.execute("DROP TABLE purchases")
+    connection.execute(
+        "ALTER TABLE purchases_with_required_profile RENAME TO purchases"
+    )
+
+
+def migration_011_validate_gauge_values(connection):
+    rows = connection.execute("SELECT id, payload FROM preferences").fetchall()
+    for row in rows:
+        gauge = json.loads(row["payload"]).get("gauge")
+        if gauge is None or float(gauge) not in ALLOWED_GAUGES:
+            raise ValueError(f"unsupported gauge in profile {row['id']}: {gauge}")
+
+
 MIGRATIONS = (
     (1, migration_001_create_base_tables),
     (2, migration_002_normalize_retailers),
@@ -130,6 +285,11 @@ MIGRATIONS = (
     (4, migration_004_create_preferences),
     (5, migration_005_link_purchases_to_preferences),
     (6, migration_006_remove_dram_equivalent),
+    (7, migration_007_normalize_load_measurements),
+    (8, migration_008_normalize_purchase_costs),
+    (9, migration_009_canonicalize_linked_purchase_loads),
+    (10, migration_010_require_purchase_profile),
+    (11, migration_011_validate_gauge_values),
 )
 
 
@@ -377,9 +537,11 @@ def write_state(payload):
         for preference in preferences:
             preference_id = str(preference.get("id") or uuid.uuid4())
             preference_ids.add(preference_id)
-            preference_payload = {
-                key: value for key, value in preference.items() if key != "id"
-            }
+            preference_payload = normalize_load_fields(
+                {key: value for key, value in preference.items() if key != "id"}
+            )
+            if float(preference_payload.get("gauge")) not in ALLOWED_GAUGES:
+                raise ValueError("gauge must be .410, 12, 20, or 28")
             preference_payload.pop("dramEquivalent", None)
             normalized_preferences.append(
                 (preference_id, preference_payload)

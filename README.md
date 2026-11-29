@@ -17,9 +17,9 @@ See [BACKLOG.md](BACKLOG.md) for planned work and the current priority list.
 - Supports JSON export and import for backups and migrations.
 - Supports purchase-only CSV export for spreadsheet analysis.
 - Supports editing existing purchases by stable record ID.
-- Maintains an ordered Preference list and requires every purchase to link to one preference.
-- Backfills missing preference records from existing purchases and appends new inferred preferences to the bottom of the list.
-- Shows purchase preference order, load, model/part number, specifications, retailer, compact package quantity, totals, and unit cost in separate Purchases columns.
+- Maintains an ordered Profiles list and requires every purchase to link to one profile.
+- Backfills missing profile records from existing purchases and appends new inferred profiles to the bottom of the list.
+- Shows purchase profile order, load, model/part number, specifications, retailer, compact package quantity, totals, and unit cost in separate Purchases columns.
 - Supports case-level consumption checkpoints with monthly historical estimates.
 - Includes a dark-mode interface with coordinated contrast for forms, chart tooltips, and summary pills.
 - Creates daily SQLite and JSON backups in `/Users/seangorman/Documents/DockerBackups/shottracker`, retaining the five most recent backup dates.
@@ -32,14 +32,14 @@ The application uses a small Python HTTP server with SQLite. Purchase data and i
 Shell Tracker is designed as a low-friction personal inventory and price-analysis tool. The user records purchases and occasional shelf-count checkpoints; the application derives consumption and cost metrics from those facts. It deliberately does not require a gun list, range visits, or an entry for every shooting session.
 
 - **Overview** is the read-first dashboard. It answers how much has been spent, how many rounds have been consumed, how many cases remain, how pricing is changing, and how consumption is trending. The charts are explanatory rather than data-entry surfaces; hover or keyboard focus reveals the exact value behind a point or bar.
-- **Purchases** is the factual acquisition ledger. Each row represents a purchase event and keeps the reusable `Pref #` link separate from the purchased `Load`, `Model`, `Specs`, retailer, package amount and size, rounds, total, and unit cost. Edit and delete actions stay with the row so corrections can be made without re-entering the record.
-- **Preference** is the ordered load catalog. It captures the preferred loads and their model or part numbers once, keeps the user's logical order, and supplies the required relationship when a purchase is entered. Clicking a model or part number opens targeted search links for TargetSportsUSA, MidwayUSA, and Google.
+- **Purchases** is the factual acquisition ledger. Each row represents a purchase event and keeps the reusable `Profile #` link separate from the purchased `Load`, `Model`, `Specs`, retailer, package amount and size, rounds, total, and unit cost. Costs are entered and displayed with exactly two decimal places. Edit and delete actions stay with the row so corrections can be made without re-entering the record.
+- **Profiles** is the ordered load catalog. It captures each reusable ammunition load and its model or part number once, keeps the user's logical order, and supplies the required relationship when a purchase is entered. Gauge is restricted to `.410`, `12`, `20`, or `28`; shot and velocity are stored as whole numbers; payload and shell length use controlled choices. Shot is displayed with a `#` prefix and velocity is displayed as `FPS`. Clicking a model or part number opens targeted search links for TargetSportsUSA, MidwayUSA, and Google.
 - **Record consumption** is the only inventory-adjustment workflow. A checkpoint records the number of cases physically remaining on a date. Purchases add inventory; checkpoints change the observed inventory level; consumed rounds are calculated from the difference rather than from manual shot-by-shot logging.
 - **Dark mode** is the default visual direction for long-running use. Text, form controls, chart tooltips, summary pills, dialogs, and status indicators use coordinated contrast so the interface remains readable without excessive brightness.
 
 ### Screenshots
 
-The screenshots below show the intended dark-mode experience and the separation between analysis, purchase records, and reusable preferences.
+The screenshots below show the intended dark-mode experience and the separation between analysis, purchase records, and reusable profiles.
 
 #### Overview: analyze the current state
 
@@ -51,13 +51,13 @@ The Overview keeps the high-value summary at the top, followed by spend and pric
 
 ![Shell Tracker Purchases table](docs/screenshots/purchases.png)
 
-The Purchases table is intentionally explicit: preference order, load, model, specs, retailer, package amount by package size, rounds, cost, and row-level actions are separate so similarly formatted load details are not ambiguous.
+The Purchases table is intentionally explicit: profile order, load, model, specs, retailer, package amount by package size, rounds, cost, and row-level actions are separate so similarly formatted load details are not ambiguous.
 
-#### Preference: maintain the ordered load catalog
+#### Profiles: maintain the ordered load catalog
 
-![Shell Tracker Preference table](docs/screenshots/preferences.png)
+![Shell Tracker Profiles table](docs/screenshots/preferences.png)
 
-The Preference table makes the logical order visible. Model and part numbers are interactive search entry points, while the arrow controls change the order used by linked purchases.
+The Profiles table makes the logical order visible. Model and part numbers are interactive search entry points, while the arrow controls change the order used by linked purchases.
 
 ## Functional architecture
 
@@ -79,9 +79,9 @@ SQLite: data/shell_tracker.sqlite3
        └── Five-day retention pruning
 ```
 
-The SQLite database has a `schema_metadata` table for ordered migrations, a `purchases` table containing one JSON payload per purchase plus a `preference_id` foreign key, a `preferences` table containing the ordered preferred-load rows, an `inventory_checkpoints` table for confirmed case-count checkpoints, and a `settings` table containing application settings such as `inventoryCases`. Legacy records using `source` are normalized to the current `retailer` field during startup migrations. The app uses SQLite's standard rollback journal rather than WAL because the backup companion reads the same bind-mounted database from a separate container.
+The SQLite database has a `schema_metadata` table for ordered migrations, a `purchases` table containing one JSON payload per purchase plus a `preference_id` foreign key, a `preferences` table containing the ordered profile rows, an `inventory_checkpoints` table for confirmed case-count checkpoints, and a `settings` table containing application settings such as `inventoryCases`. Legacy records using `source` are normalized to the current `retailer` field during startup migrations. The app uses SQLite's standard rollback journal rather than WAL because the backup companion reads the same bind-mounted database from a separate container.
 
-Purchase-to-preference linking is intentional: a preference is the reusable identity for a load, including its model or part number, while a purchase records when, where, and how much of that load was bought. The API validates that each purchase references an existing preference, and the purchase form requires a preference selection before saving. Existing purchases are reconciled at startup; if no matching preference exists, the app creates one from the purchase details and places it at the end of the ordered list. Linked preferences cannot be deleted from the UI.
+Purchase-to-profile linking is intentional: a profile is the reusable identity for a load, including its model or part number, while a purchase records when, where, and how much of that load was bought. The API validates that each purchase references an existing profile, and the purchase form requires a profile selection before saving. Existing purchases are reconciled at startup; if no matching profile exists, the app creates one from the purchase details and places it at the end of the ordered list. Linked profiles cannot be deleted from the UI.
 
 ## Project layout
 
@@ -134,10 +134,10 @@ The first container start seeds the database from the local `migration-backup.js
 
 ### Using the tracker
 
-1. Open **Preference** and add or confirm the preferred load, including brand, model or part number, gauge, shot, payload, and velocity. Move rows up or down to establish the preference order.
-2. Select **Add purchase** or edit an existing purchase, then choose the matching preference. The selected preference supplies the load identity and specifications; the purchase form does not ask you to repeat brand, product, shot, payload, length, or velocity.
+1. Open **Profiles** and add or confirm the reusable load, including brand, model or part number, numeric gauge, numeric shot, controlled payload and shell-length choices, and whole-number velocity in FPS. Move rows up or down to establish the profile order.
+2. Select **Add purchase** or edit an existing purchase, then choose the matching profile. The selected profile supplies the load identity and specifications; the purchase form does not ask you to repeat brand, product, shot, payload, length, or velocity.
 3. Enter only the purchase-specific facts: package type, package quantity, rounds per package, total paid, date, retailer, and notes.
-4. Review the Purchases table. `Pref #`, `Load`, `Model`, and `Specs` are intentionally separate so the reusable preference identity is not confused with purchase-specific details. Packages are shown compactly as amount by package size, for example `2 X 250`.
+4. Review the Purchases table. `Profile #`, `Load`, `Model`, and `Specs` are intentionally separate so the reusable profile identity is not confused with purchase-specific details. Packages are shown compactly as amount by package size, for example `2 X 250`.
 5. Select **Record consumption** whenever you check your shelves. Enter the checkpoint date and the number of cases remaining.
 6. Use the Overview charts and checkpoint timeline to review spend, cost per round, cost per box, and estimated consumption.
 
@@ -161,7 +161,7 @@ The current local migration backup is stored at `migration-backup.json` for loca
 
 The backup companion writes `shell_tracker-YYYY-MM-DD.sqlite3`, `shell_tracker-YYYY-MM-DD.json`, and `shell_tracker-backup-status.json` to `/Users/seangorman/Documents/DockerBackups/shottracker`. The Overview page reads the status file through `/api/backup-status` and reports the latest successful snapshot as current for 24 hours. To recover, stop the stack, preserve the existing `data/` directory, restore a selected SQLite snapshot to `data/shell_tracker.sqlite3`, remove stale `-wal`/`-shm` sidecars if present, and restart the stack. The JSON snapshot can instead be restored through **Import data**.
 
-The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. Migration 5 adds the purchase-to-preference foreign-key relationship and reconciles legacy purchases. Migration 6 removes the retired Dram Equivalent field from existing purchase and preference payloads. The current schema version is included in `/healthz`.
+The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. Migration 5 adds the purchase-to-preference foreign-key relationship and reconciles legacy purchases. Migration 6 removes the retired Dram Equivalent field from existing purchase and preference payloads. Migration 7 normalizes gauge, shot, payload, length, and velocity values in existing records. Migration 8 rounds stored purchase totals to cents. Migration 9 makes the linked profile authoritative for each purchase's load identity and removes stale legacy product labels. Migration 10 makes the purchase profile foreign key required at the database level. The current schema version is included in `/healthz`.
 
 ## Development checks
 

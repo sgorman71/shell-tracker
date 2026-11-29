@@ -16,7 +16,7 @@ This process does not change the current application version or rewrite existing
 3. Review `CHANGELOG.md` and move completed `Unreleased` entries into a dated release section.
 4. Confirm that `data/`, `.env`, migration backups, and generated caches remain excluded from commits.
 5. Verify that backup and restore behavior is documented for the deployment being released.
-6. For changes involving purchases or preferences, verify that every purchase has a valid preference reference, that any inferred preference is appended rather than reordered, and that the Purchases table keeps load, model, specifications, package quantity, and row actions readable at the supported viewport sizes.
+6. For changes involving purchases or profiles, verify that every purchase has a valid profile reference, that any inferred profile is appended rather than reordered, and that the Purchases table keeps load, model, specifications, package quantity, and row actions readable at the supported viewport sizes.
 
 ## Version and tag policy
 
