@@ -11,6 +11,7 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+- Added controlled Base information to Profiles and linked purchase load details: Brass, Steel, Brass Washed, Hybrid Poly, and Aluminum.
 - Restricted Profile gauge values to `.410`, `12`, `20`, and `28` in the form, display, and saved data.
 - Fixed Profile editing for shell length dropdowns and added extra right padding to dropdown arrows.
 - Standardized purchase cost entry and storage to two decimal places, including the purchase form and existing records.

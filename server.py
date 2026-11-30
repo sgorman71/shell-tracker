@@ -15,8 +15,9 @@ DATA_DIR = Path(os.environ.get("SHELL_TRACKER_DATA_DIR", ROOT / "data"))
 DB_PATH = DATA_DIR / "shell_tracker.sqlite3"
 SEED_PATH = ROOT / "migration-backup.json"
 PORT = int(os.environ.get("PORT", "8080"))
-CURRENT_SCHEMA_VERSION = 11
+CURRENT_SCHEMA_VERSION = 12
 ALLOWED_GAUGES = (0.41, 12, 20, 28)
+ALLOWED_BASES = ("Brass", "Steel", "Brass Washed", "Hybrid Poly", "Aluminum")
 BACKUP_DIR = Path(os.environ.get("SHELL_TRACKER_BACKUP_DIR", ROOT / "backups"))
 BACKUP_STATUS_PATH = BACKUP_DIR / "shell_tracker-backup-status.json"
 BACKUP_STALE_AFTER_SECONDS = 24 * 60 * 60
@@ -278,6 +279,35 @@ def migration_011_validate_gauge_values(connection):
             raise ValueError(f"unsupported gauge in profile {row['id']}: {gauge}")
 
 
+def migration_012_add_profile_bases(connection):
+    profiles = connection.execute("SELECT id, payload FROM preferences").fetchall()
+    for row in profiles:
+        payload = json.loads(row["payload"])
+        base = payload.get("base", "")
+        if base and base not in ALLOWED_BASES:
+            raise ValueError(f"unsupported base in profile {row['id']}: {base}")
+        if "base" not in payload:
+            payload["base"] = ""
+            connection.execute(
+                "UPDATE preferences SET payload = ? WHERE id = ?",
+                (json.dumps(payload), row["id"]),
+            )
+    purchases = connection.execute(
+        "SELECT id, payload, preference_id FROM purchases"
+    ).fetchall()
+    profile_bases = {
+        row["id"]: json.loads(row["payload"]).get("base", "")
+        for row in connection.execute("SELECT id, payload FROM preferences")
+    }
+    for row in purchases:
+        payload = json.loads(row["payload"])
+        payload["base"] = profile_bases.get(row["preference_id"], "")
+        connection.execute(
+            "UPDATE purchases SET payload = ? WHERE id = ?",
+            (json.dumps(payload), row["id"]),
+        )
+
+
 MIGRATIONS = (
     (1, migration_001_create_base_tables),
     (2, migration_002_normalize_retailers),
@@ -290,6 +320,7 @@ MIGRATIONS = (
     (9, migration_009_canonicalize_linked_purchase_loads),
     (10, migration_010_require_purchase_profile),
     (11, migration_011_validate_gauge_values),
+    (12, migration_012_add_profile_bases),
 )
 
 
@@ -342,6 +373,7 @@ def ensure_purchase_preferences(connection):
                 "gauge": "12",
                 "shot": purchase.get("shotSize", ""),
                 "payload": purchase.get("loadWeight", ""),
+                "base": purchase.get("base", ""),
                 "length": purchase.get("length", ""),
                 "velocity": f"{purchase.get('velocity')} fps" if purchase.get("velocity") else "",
             }
@@ -542,6 +574,8 @@ def write_state(payload):
             )
             if float(preference_payload.get("gauge")) not in ALLOWED_GAUGES:
                 raise ValueError("gauge must be .410, 12, 20, or 28")
+            if preference_payload.get("base", "") and preference_payload.get("base") not in ALLOWED_BASES:
+                raise ValueError("base must be Brass, Steel, Brass Washed, Hybrid Poly, or Aluminum")
             preference_payload.pop("dramEquivalent", None)
             normalized_preferences.append(
                 (preference_id, preference_payload)
