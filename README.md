@@ -39,41 +39,13 @@ Shell Tracker is designed as a low-friction personal inventory and price-analysi
 
 ### Screenshots
 
-The screenshots below show the intended dark-mode experience and the separation between analysis, purchase records, and reusable profiles.
-
-#### Overview: analyze the current state
-
-![Shell Tracker Overview dashboard](docs/screenshots/overview.png)
-
-The Overview keeps the high-value summary at the top, followed by spend and price trends, recent purchases, and consumption analysis. The `Cases in inventory` tile reflects the latest confirmed checkpoint.
-
-#### Purchases: record the acquisition facts
-
-![Shell Tracker Purchases table](docs/screenshots/purchases.png)
-
-The Purchases table is intentionally explicit: profile order, load, model, specs, retailer, package amount by package size, rounds, cost, and row-level actions are separate so similarly formatted load details are not ambiguous.
-
-#### Profiles: maintain the ordered load catalog
-
-![Shell Tracker Profiles table](docs/screenshots/preferences.png)
-
-The Profiles table makes the logical order visible. Model and part numbers are interactive search entry points, while the arrow controls change the order used by linked purchases.
-
-### Usage screenshots
-
-These additional screenshots show the main workflows and data-entry surfaces in context.
+These current screenshots follow the normal user journey: review the dashboard, maintain Products through Profiles, then record a purchase against a saved Product.
 
 #### Overview dashboard
 
 ![Shell Tracker usage overview](docs/screenshots/usage/overview.png)
 
 The Overview dashboard brings together backup status, inventory, spending, unit cost, consumption, and recent purchases.
-
-#### Purchases ledger
-
-![Shell Tracker purchases ledger](docs/screenshots/usage/purchases.png)
-
-The Purchases page keeps the Product/Profile relationship visible while showing the purchase-specific retailer, package, rounds, total, unit cost, and row actions.
 
 #### Profiles catalog
 
@@ -86,6 +58,12 @@ The Profiles page presents the ordered reusable Product catalog, including model
 ![Shell Tracker add profile dialog](docs/screenshots/usage/add-profile.png)
 
 The Add profile dialog captures the canonical Product attributes once so purchases can reference the saved Product.
+
+#### Purchases ledger
+
+![Shell Tracker purchases ledger](docs/screenshots/usage/purchases.png)
+
+The Purchases page keeps the Product/Profile relationship visible while showing the purchase-specific retailer, package, rounds, total, unit cost, and row actions.
 
 #### Add a purchase
 
