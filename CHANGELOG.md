@@ -11,6 +11,8 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+- Normalized the SQLite schema into integer-keyed Products, ordered Product Preferences, and Purchases with a direct Product foreign key. Canonical load attributes now live once on Products, purchase totals are stored as cents, and the database no longer stores JSON payload columns or domain-rule CHECK constraints.
+- Reconnected UI edit, delete, profile-order, and purchase-profile actions to integer database IDs by normalizing comparisons between SQLite responses and HTML control attributes.
 - Added a Bass Pro Shops search option to the model-number search menu on Profiles, using Bass Pro's current search route.
 - Added controlled Base information to Profiles and linked purchase load details: Brass, Steel, Brass Washed, Hybrid Poly, and Aluminum.
 - Restricted Profile gauge values to `.410`, `12`, `20`, and `28` in the form, display, and saved data.

@@ -18,7 +18,6 @@ Prioritized future work. Items are intentionally separate from the current relea
 - [ ] Add product-level price history comparisons across retailers.
 - [ ] Add configurable units and currency formatting.
 - [ ] Add an administrative audit log for imports, deletes, and restores.
-- [ ] Consider normalized SQLite columns if query and reporting needs grow.
 
 ## Completed recently
 
@@ -34,6 +33,8 @@ Prioritized future work. Items are intentionally separate from the current relea
 - [x] SQLite schema metadata and idempotent startup migrations.
 - [x] Purchase editing with stable record IDs and latest-state-only behavior.
 - [x] Purchase-only CSV export with stable columns and CSV escaping.
-- [x] Relational purchase-to-profile binding with startup backfill, required purchase selection, and protection for linked profiles.
+- [x] Relational Product-to-Preferences ordering with direct Product-to-Purchase binding, required purchase selection, and protection for linked Products.
 - [x] Purchases table cleanup with separate profile order, load, model, specs, retailer, package amount/size, totals, and unit-cost columns.
+- [x] Normalized integer-keyed Products, Preferences, Purchases, and inventory checkpoints with canonical Product attributes stored once.
+- [x] Type-safe UI record actions for integer database IDs returned through HTML string attributes.
 - [x] Case-level consumption checkpoints with monthly estimated historical inventory rows.

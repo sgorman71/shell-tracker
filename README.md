@@ -17,8 +17,8 @@ See [BACKLOG.md](BACKLOG.md) for planned work and the current priority list.
 - Supports JSON export and import for backups and migrations.
 - Supports purchase-only CSV export for spreadsheet analysis.
 - Supports editing existing purchases by stable record ID.
-- Maintains an ordered Profiles list and requires every purchase to link to one profile.
-- Backfills missing profile records from existing purchases and appends new inferred profiles to the bottom of the list.
+- Maintains an ordered Profiles list and requires every purchase to link to one Product.
+- Keeps reusable Product attributes separate from the Profiles ordering and from purchase-specific facts.
 - Shows purchase profile order, load, model/part number, specifications, retailer, compact package quantity, totals, and unit cost in separate Purchases columns.
 - Supports case-level consumption checkpoints with monthly historical estimates.
 - Includes a dark-mode interface with coordinated contrast for forms, chart tooltips, and summary pills.
@@ -59,6 +59,40 @@ The Purchases table is intentionally explicit: profile order, load, model, specs
 
 The Profiles table makes the logical order visible. Model and part numbers are interactive search entry points, while the arrow controls change the order used by linked purchases.
 
+### Usage screenshots
+
+These additional screenshots show the main workflows and data-entry surfaces in context.
+
+#### Overview dashboard
+
+![Shell Tracker usage overview](docs/screenshots/usage/overview.png)
+
+The Overview dashboard brings together backup status, inventory, spending, unit cost, consumption, and recent purchases.
+
+#### Purchases ledger
+
+![Shell Tracker purchases ledger](docs/screenshots/usage/purchases.png)
+
+The Purchases page keeps the Product/Profile relationship visible while showing the purchase-specific retailer, package, rounds, total, unit cost, and row actions.
+
+#### Profiles catalog
+
+![Shell Tracker profiles catalog](docs/screenshots/usage/profiles.png)
+
+The Profiles page presents the ordered reusable Product catalog, including model search links, load attributes, and ordering, edit, and delete controls.
+
+#### Add a profile
+
+![Shell Tracker add profile dialog](docs/screenshots/usage/add-profile.png)
+
+The Add profile dialog captures the canonical Product attributes once so purchases can reference the saved Product.
+
+#### Add a purchase
+
+![Shell Tracker add purchase dialog](docs/screenshots/usage/add-purchase.png)
+
+The Add purchase dialog records purchase-specific facts and loads the selected Product's specifications automatically.
+
 ## Functional architecture
 
 ```text
@@ -79,9 +113,18 @@ SQLite: data/shell_tracker.sqlite3
        └── Five-day retention pruning
 ```
 
-The SQLite database has a `schema_metadata` table for ordered migrations, a `purchases` table containing one JSON payload per purchase plus a `preference_id` foreign key, a `preferences` table containing the ordered profile rows, an `inventory_checkpoints` table for confirmed case-count checkpoints, and a `settings` table containing application settings such as `inventoryCases`. Legacy records using `source` are normalized to the current `retailer` field during startup migrations. The app uses SQLite's standard rollback journal rather than WAL because the backup companion reads the same bind-mounted database from a separate container.
+The SQLite database has a `schema_metadata` table for ordered migrations, a `products` table containing canonical load attributes, a `preferences` table containing only Product ordering for the Profiles UX, a `purchases` table containing purchase-specific facts with a direct `product_id` foreign key, an `inventory_checkpoints` table for confirmed case-count checkpoints, and a `settings` table containing application settings such as `inventoryCases`. Legacy records using `source` are normalized to the current `retailer` field during startup migrations. The app uses SQLite's standard rollback journal rather than WAL because the backup companion reads the same bind-mounted database from a separate container.
 
-Purchase-to-profile linking is intentional: a profile is the reusable identity for a load, including its model or part number, while a purchase records when, where, and how much of that load was bought. The API validates that each purchase references an existing profile, and the purchase form requires a profile selection before saving. Existing purchases are reconciled at startup; if no matching profile exists, the app creates one from the purchase details and places it at the end of the ordered list. Linked profiles cannot be deleted from the UI.
+The data model separates three concepts: Products own canonical load attributes; Preferences relate Products to an ordered Profiles presentation; and Purchases relate directly to Products while recording when, where, and how much was bought. The API validates user-facing values in the application layer and uses the database for structural integrity such as integer keys, required fields, foreign keys, and uniqueness. Linked Products cannot be deleted from the UI.
+
+| Table | Responsibility | Key relationship |
+| --- | --- | --- |
+| `products` | Canonical brand, model, gauge, shot, payload, Base, length, and velocity attributes | Integer `id` |
+| `preferences` | Ordered Profiles presentation | `product_id` → `products.id`, with unique `position` |
+| `purchases` | Purchase date, retailer, package, quantity, cost, and notes | `product_id` → `products.id` |
+| `inventory_checkpoints` | Confirmed case-count observations | Integer `id` |
+
+The UI receives integer IDs from SQLite while HTML controls expose IDs as strings. The frontend normalizes those values when handling edit, delete, profile-order, and purchase-profile actions so the controls remain attached to the correct relational records.
 
 ## Project layout
 
@@ -161,7 +204,7 @@ The current local migration backup is stored at `migration-backup.json` for loca
 
 The backup companion writes `shell_tracker-YYYY-MM-DD.sqlite3`, `shell_tracker-YYYY-MM-DD.json`, and `shell_tracker-backup-status.json` to `/Users/seangorman/Documents/DockerBackups/shottracker`. The Overview page reads the status file through `/api/backup-status` and reports the latest successful snapshot as current for 24 hours. To recover, stop the stack, preserve the existing `data/` directory, restore a selected SQLite snapshot to `data/shell_tracker.sqlite3`, remove stale `-wal`/`-shm` sidecars if present, and restart the stack. The JSON snapshot can instead be restored through **Import data**.
 
-The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. Migration 5 adds the purchase-to-profile foreign-key relationship and reconciles legacy purchases. Migration 6 removes the retired Dram Equivalent field from existing purchase and profile payloads. Migration 7 normalizes gauge, shot, payload, length, and velocity values in existing records. Migration 8 rounds stored purchase totals to cents. Migration 9 makes the linked profile authoritative for each purchase's load identity and removes stale legacy product labels. Migration 10 makes the purchase profile foreign key required at the database level. Migration 11 constrains gauge values to `.410`, `12`, `20`, and `28`. Migration 12 adds the controlled Base field to profiles and linked purchases. The current schema version is included in `/healthz`.
+The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. Migration 5 adds the purchase-to-profile foreign-key relationship and reconciles legacy purchases. Migration 6 removes the retired Dram Equivalent field from existing purchase and profile payloads. Migration 7 normalizes gauge, shot, payload, length, and velocity values in existing records. Migration 8 rounds stored purchase totals to cents. Migration 9 makes the linked profile authoritative for each purchase's load identity and removes stale legacy product labels. Migration 10 makes the purchase profile foreign key required at the database level. Migration 11 validates gauge values in the application migration path. Migration 12 adds the controlled Base field to profiles and linked purchases. Migration 13 normalizes the data model into integer-keyed Products, ordered Product Preferences, and Purchases with a direct Product foreign key; it also stores purchase totals in cents and removes the legacy JSON payload columns. The current schema version is included in `/healthz`.
 
 ## Development checks
 

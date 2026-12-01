@@ -92,9 +92,39 @@ def record_success(backup_date):
 
 def read_state(connection):
     purchases = [
-        json.loads(row[0])
+        {
+            "id": row["id"],
+            "preferenceId": row["product_id"],
+            "date": row["purchase_date"],
+            "retailer": row["retailer"],
+            "packageUnit": row["package_unit"],
+            "packageQuantity": row["package_quantity"],
+            "roundsPerPackage": row["rounds_per_package"],
+            "quantity": row["quantity"],
+            "total": row["total_cents"] / 100,
+            "notes": row["notes"],
+            "brand": row["brand"],
+            "modelPartNumber": row["model_part_number"],
+            "gauge": row["gauge"],
+            "shot": row["shot"],
+            "shotSize": row["shot"],
+            "payload": row["payload_oz"],
+            "loadWeight": row["payload_oz"],
+            "base": row["base"],
+            "length": row["length_in"],
+            "velocity": row["velocity_fps"],
+        }
         for row in connection.execute(
-            "SELECT payload FROM purchases ORDER BY json_extract(payload, '$.date') DESC"
+            """
+            SELECT pu.id, pu.product_id, pu.purchase_date, pu.retailer,
+                   pu.package_unit, pu.package_quantity, pu.rounds_per_package,
+                   pu.quantity, pu.total_cents, pu.notes,
+                   p.brand, p.model_part_number, p.gauge, p.shot,
+                   p.payload_oz, p.base, p.length_in, p.velocity_fps
+            FROM purchases pu
+            JOIN products p ON p.id = pu.product_id
+            ORDER BY pu.purchase_date DESC, pu.id DESC
+            """
         )
     ]
     setting = connection.execute(
@@ -110,9 +140,25 @@ def read_state(connection):
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_checkpoints'"
     ).fetchone() else []
     preferences = [
-        {"id": row["id"], **json.loads(row["payload"])}
+        {
+            "id": row["product_id"],
+            "brand": row["brand"],
+            "modelPartNumber": row["model_part_number"],
+            "gauge": row["gauge"],
+            "shot": row["shot"],
+            "payload": row["payload_oz"],
+            "base": row["base"],
+            "length": row["length_in"],
+            "velocity": row["velocity_fps"],
+        }
         for row in connection.execute(
-            "SELECT id, payload FROM preferences ORDER BY position ASC, id ASC"
+            """
+            SELECT pref.product_id, pref.position, p.brand, p.model_part_number,
+                   p.gauge, p.shot, p.payload_oz, p.base, p.length_in, p.velocity_fps
+            FROM preferences pref
+            JOIN products p ON p.id = pref.product_id
+            ORDER BY pref.position ASC, pref.product_id ASC
+            """
         )
     ] if connection.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='preferences'"

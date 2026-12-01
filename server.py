@@ -15,7 +15,7 @@ DATA_DIR = Path(os.environ.get("SHELL_TRACKER_DATA_DIR", ROOT / "data"))
 DB_PATH = DATA_DIR / "shell_tracker.sqlite3"
 SEED_PATH = ROOT / "migration-backup.json"
 PORT = int(os.environ.get("PORT", "8080"))
-CURRENT_SCHEMA_VERSION = 12
+CURRENT_SCHEMA_VERSION = 13
 ALLOWED_GAUGES = (0.41, 12, 20, 28)
 ALLOWED_BASES = ("Brass", "Steel", "Brass Washed", "Hybrid Poly", "Aluminum")
 BACKUP_DIR = Path(os.environ.get("SHELL_TRACKER_BACKUP_DIR", ROOT / "backups"))
@@ -67,7 +67,7 @@ def normalize_load_fields(load):
     length = parse_mixed_number(normalized.get("length"))
     velocity = parse_mixed_number(normalized.get("velocity"))
     if gauge is not None:
-        normalized["gauge"] = int(gauge)
+        normalized["gauge"] = gauge
     if shot is not None:
         normalized["shot"] = int(shot)
         normalized["shotSize"] = int(shot)
@@ -151,10 +151,10 @@ def migration_004_create_preferences(connection):
     if connection.execute("SELECT 1 FROM preferences LIMIT 1").fetchone():
         return
     defaults = [
-        ("preference-1", 0, {"brand": "Winchester AA Heavy Target", "modelPartNumber": "AAM128", "gauge": "12", "shot": "#8", "payload": "1⅛ oz", "velocity": "1,200 fps"}),
-        ("preference-2", 1, {"brand": "Federal High Over All", "modelPartNumber": "HOA12H 8", "gauge": "12", "shot": "#8", "payload": "1⅛ oz", "velocity": "1,200 fps"}),
-        ("preference-3", 2, {"brand": "Remington Premier STS Light Handicap", "modelPartNumber": "STS12LH8", "gauge": "12", "shot": "#8", "payload": "1⅛ oz", "velocity": "1,200 fps"}),
-        ("preference-4", 3, {"brand": "Remington Premier Nitro 27", "modelPartNumber": "STS12NH8", "gauge": "12", "shot": "#8", "payload": "1⅛ oz", "velocity": "1,235 fps"}),
+        ("preference-1", 0, {"brand": "Winchester AA Heavy Target", "modelPartNumber": "AAM128", "gauge": "12", "shot": "#8", "payload": "1⅛ oz", "base": "", "length": "2¾ in", "velocity": "1,200 fps"}),
+        ("preference-2", 1, {"brand": "Federal High Over All", "modelPartNumber": "HOA12H 8", "gauge": "12", "shot": "#8", "payload": "1⅛ oz", "base": "", "length": "2¾ in", "velocity": "1,200 fps"}),
+        ("preference-3", 2, {"brand": "Remington Premier STS Light Handicap", "modelPartNumber": "STS12LH8", "gauge": "12", "shot": "#8", "payload": "1⅛ oz", "base": "", "length": "2¾ in", "velocity": "1,200 fps"}),
+        ("preference-4", 3, {"brand": "Remington Premier Nitro 27", "modelPartNumber": "STS12NH8", "gauge": "12", "shot": "#8", "payload": "1⅛ oz", "base": "", "length": "2¾ in", "velocity": "1,235 fps"}),
     ]
     connection.executemany(
         "INSERT INTO preferences (id, position, payload) VALUES (?, ?, ?)",
@@ -308,6 +308,160 @@ def migration_012_add_profile_bases(connection):
         )
 
 
+def migration_013_normalize_products_and_purchases(connection):
+    connection.execute(
+        """
+        CREATE TABLE products_v13 (
+            id INTEGER PRIMARY KEY,
+            brand TEXT NOT NULL,
+            model_part_number TEXT NOT NULL,
+            gauge REAL NOT NULL,
+            shot INTEGER NOT NULL,
+            payload_oz REAL NOT NULL,
+            base TEXT NOT NULL,
+            length_in REAL NOT NULL,
+            velocity_fps INTEGER NOT NULL,
+            UNIQUE (brand, model_part_number)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE preferences_v13 (
+            product_id INTEGER PRIMARY KEY REFERENCES products_v13(id),
+            position INTEGER NOT NULL UNIQUE
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE purchases_v13 (
+            id INTEGER PRIMARY KEY,
+            product_id INTEGER NOT NULL REFERENCES products_v13(id),
+            purchase_date TEXT NOT NULL,
+            retailer TEXT NOT NULL,
+            package_unit TEXT NOT NULL,
+            package_quantity INTEGER NOT NULL,
+            rounds_per_package INTEGER NOT NULL,
+            quantity INTEGER NOT NULL,
+            total_cents INTEGER NOT NULL,
+            notes TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE inventory_checkpoints_v13 (
+            id INTEGER PRIMARY KEY,
+            checkpoint_date TEXT NOT NULL,
+            cases INTEGER NOT NULL,
+            source TEXT NOT NULL,
+            note TEXT NOT NULL
+        )
+        """
+    )
+
+    product_ids = {}
+    profile_rows = connection.execute(
+        "SELECT id, position, payload FROM preferences ORDER BY position ASC, id ASC"
+    ).fetchall()
+    for position, row in enumerate(profile_rows):
+        profile = normalize_load_fields(json.loads(row["payload"]))
+        brand = str(profile.get("brand") or "")
+        model = str(profile.get("modelPartNumber") or "")
+        if (brand, model) in product_ids:
+            raise ValueError(f"duplicate product during migration: {brand} / {model}")
+        gauge = parse_mixed_number(profile.get("gauge"))
+        shot = parse_mixed_number(profile.get("shot"))
+        payload = parse_mixed_number(profile.get("payload"))
+        length = parse_mixed_number(profile.get("length"))
+        velocity = parse_mixed_number(profile.get("velocity"))
+        if None in (gauge, shot, payload, length, velocity):
+            raise ValueError(f"incomplete product during migration: {brand} / {model}")
+        cursor = connection.execute(
+            """
+            INSERT INTO products_v13
+                (brand, model_part_number, gauge, shot, payload_oz, base, length_in, velocity_fps)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                brand,
+                model,
+                gauge,
+                shot,
+                payload,
+                str(profile.get("base") or ""),
+                length,
+                velocity,
+            ),
+        )
+        product_id = cursor.lastrowid
+        product_ids[row["id"]] = product_id
+        connection.execute(
+            "INSERT INTO preferences_v13 (product_id, position) VALUES (?, ?)",
+            (product_id, position),
+        )
+
+    purchase_rows = connection.execute(
+        "SELECT id, payload, preference_id FROM purchases ORDER BY id"
+    ).fetchall()
+    for row in purchase_rows:
+        product_id = product_ids.get(row["preference_id"])
+        if product_id is None:
+            raise ValueError(f"purchase {row['id']} has no product mapping")
+        purchase = normalize_purchase(json.loads(row["payload"]))
+        package_quantity = int(purchase.get("packageQuantity") or 0)
+        rounds_per_package = int(purchase.get("roundsPerPackage") or 0)
+        total = purchase.get("total")
+        if not purchase.get("date") or package_quantity <= 0 or rounds_per_package <= 0 or total in (None, ""):
+            raise ValueError(f"incomplete purchase during migration: {row['id']}")
+        connection.execute(
+            """
+            INSERT INTO purchases_v13
+                (product_id, purchase_date, retailer, package_unit, package_quantity,
+                 rounds_per_package, quantity, total_cents, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                product_id,
+                str(purchase["date"]),
+                str(purchase.get("retailer") or purchase.get("source") or ""),
+                str(purchase.get("packageUnit") or ""),
+                package_quantity,
+                rounds_per_package,
+                package_quantity * rounds_per_package,
+                round(float(total) * 100),
+                str(purchase.get("notes") or ""),
+            ),
+        )
+
+    checkpoint_rows = connection.execute(
+        "SELECT checkpoint_date, cases, source, note FROM inventory_checkpoints ORDER BY checkpoint_date, id"
+    ).fetchall()
+    for row in checkpoint_rows:
+        connection.execute(
+            """
+            INSERT INTO inventory_checkpoints_v13
+                (checkpoint_date, cases, source, note)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                row["checkpoint_date"],
+                row["cases"],
+                row["source"],
+                row["note"],
+            ),
+        )
+
+    connection.execute("DROP TABLE purchases")
+    connection.execute("DROP TABLE preferences")
+    connection.execute("DROP TABLE inventory_checkpoints")
+    connection.execute("ALTER TABLE products_v13 RENAME TO products")
+    connection.execute("ALTER TABLE preferences_v13 RENAME TO preferences")
+    connection.execute("ALTER TABLE purchases_v13 RENAME TO purchases")
+    connection.execute("ALTER TABLE inventory_checkpoints_v13 RENAME TO inventory_checkpoints")
+
+
 MIGRATIONS = (
     (1, migration_001_create_base_tables),
     (2, migration_002_normalize_retailers),
@@ -321,6 +475,7 @@ MIGRATIONS = (
     (10, migration_010_require_purchase_profile),
     (11, migration_011_validate_gauge_values),
     (12, migration_012_add_profile_bases),
+    (13, migration_013_normalize_products_and_purchases),
 )
 
 
@@ -344,61 +499,55 @@ def preference_for_purchase(purchase, preferences):
 
 
 def ensure_purchase_preferences(connection):
-    preferences = {
-        row["id"]: json.loads(row["payload"])
-        for row in connection.execute(
-            "SELECT id, payload FROM preferences ORDER BY position ASC, id ASC"
-        )
-    }
-    next_position = (
-        connection.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM preferences").fetchone()[0]
-    )
-    purchases = connection.execute(
-        "SELECT id, payload, preference_id FROM purchases"
+    # Legacy startup reconciliation is completed by migration 13. The new
+    # relational schema requires every purchase to reference a Product.
+    return
+
+
+def ensure_seed_product(connection, purchase):
+    product_text = str(purchase.get("product") or "").strip()
+    product_lower = product_text.lower()
+    rows = connection.execute(
+        "SELECT id, brand, model_part_number FROM products"
     ).fetchall()
-    for row in purchases:
-        purchase = json.loads(row["payload"])
-        preference_id = row["preference_id"] or purchase.get("preferenceId")
-        if preference_id not in preferences:
-            preference_id = preference_for_purchase(purchase, preferences)
-        if not preference_id:
-            brand = str(purchase.get("brand") or "Unknown").strip()
-            product = str(purchase.get("product") or "Load").strip()
-            display_name = f"{brand} {product}".strip()
-            model = "GC12L8 / 20230" if "gun club" in product.lower() else str(purchase.get("modelPartNumber") or product)
-            preference_id = f"preference-{uuid.uuid4()}"
-            preferences[preference_id] = {
-                "brand": display_name,
-                "modelPartNumber": model,
-                "gauge": "12",
-                "shot": purchase.get("shotSize", ""),
-                "payload": purchase.get("loadWeight", ""),
-                "base": purchase.get("base", ""),
-                "length": purchase.get("length", ""),
-                "velocity": f"{purchase.get('velocity')} fps" if purchase.get("velocity") else "",
-            }
-            connection.execute(
-                "INSERT INTO preferences (id, position, payload) VALUES (?, ?, ?)",
-                (preference_id, next_position, json.dumps(preferences[preference_id])),
-            )
-            next_position += 1
-        else:
-            preference = preferences[preference_id]
-            changed = False
-            for key in ("length",):
-                if not preference.get(key) and purchase.get(key):
-                    preference[key] = purchase[key]
-                    changed = True
-            if changed:
-                connection.execute(
-                    "UPDATE preferences SET payload = ? WHERE id = ?",
-                    (json.dumps(preference), preference_id),
-                )
-        purchase["preferenceId"] = preference_id
-        connection.execute(
-            "UPDATE purchases SET preference_id = ?, payload = ? WHERE id = ?",
-            (preference_id, json.dumps(purchase), row["id"]),
-        )
+    for row in rows:
+        if "nitro" in product_lower and "nitro" in row["brand"].lower():
+            return row["id"]
+        if "gun club" in product_lower and "gun club" in row["brand"].lower():
+            return row["id"]
+
+    normalized = normalize_load_fields(purchase)
+    brand = f"{purchase.get('brand') or ''} {product_text}".strip()
+    model = "GC12L8 / 20230" if "gun club" in product_lower else str(
+        normalized.get("modelPartNumber") or product_text
+    )
+    values = (
+        brand,
+        model,
+        float(normalized.get("gauge") or 12),
+        int(normalized["shot"]),
+        float(normalized["payload"]),
+        str(normalized.get("base") or ""),
+        float(normalized["length"]),
+        int(normalized["velocity"]),
+    )
+    cursor = connection.execute(
+        """
+        INSERT INTO products
+            (brand, model_part_number, gauge, shot, payload_oz, base, length_in, velocity_fps)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        values,
+    )
+    product_id = cursor.lastrowid
+    position = connection.execute(
+        "SELECT COALESCE(MAX(position), -1) + 1 FROM preferences"
+    ).fetchone()[0]
+    connection.execute(
+        "INSERT INTO preferences (product_id, position) VALUES (?, ?)",
+        (product_id, position),
+    )
+    return product_id
 
 
 def run_migrations(connection):
@@ -433,15 +582,32 @@ def initialize():
             seed = json.loads(SEED_PATH.read_text())
             for purchase in seed.get("purchases", []):
                 purchase = normalize_purchase(purchase)
+                product_id = ensure_seed_product(connection, purchase)
+                package_quantity = int(purchase.get("packageQuantity") or 0)
+                rounds_per_package = int(purchase.get("roundsPerPackage") or 0)
                 connection.execute(
-                    "INSERT OR REPLACE INTO purchases (id, payload) VALUES (?, ?)",
-                    (purchase["id"], json.dumps(purchase)),
+                    """
+                    INSERT INTO purchases
+                        (product_id, purchase_date, retailer, package_unit, package_quantity,
+                         rounds_per_package, quantity, total_cents, notes)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        product_id,
+                        str(purchase.get("date") or ""),
+                        str(purchase.get("retailer") or purchase.get("source") or ""),
+                        str(purchase.get("packageUnit") or ""),
+                        package_quantity,
+                        rounds_per_package,
+                        package_quantity * rounds_per_package,
+                        round(float(purchase.get("total") or 0) * 100),
+                        str(purchase.get("notes") or ""),
+                    ),
                 )
             connection.execute(
                 "INSERT OR REPLACE INTO settings (key, value) VALUES ('inventoryCases', ?)",
                 (str(int(seed.get("inventoryCases", 0))),),
             )
-            ensure_purchase_preferences(connection)
         has_checkpoint = connection.execute(
             "SELECT 1 FROM inventory_checkpoints LIMIT 1"
         ).fetchone()
@@ -453,11 +619,10 @@ def initialize():
                 connection.execute(
                     """
                     INSERT INTO inventory_checkpoints
-                        (id, checkpoint_date, cases, source, note)
-                    VALUES (?, ?, ?, 'confirmed', ?)
+                        (checkpoint_date, cases, source, note)
+                    VALUES (?, ?, 'confirmed', ?)
                     """,
                     (
-                        f"checkpoint-{datetime.now(timezone.utc).date().isoformat()}",
                         datetime.now(timezone.utc).date().isoformat(),
                         max(0, int(setting["value"])),
                         "Initial checkpoint carried forward from inventory setting",
@@ -469,11 +634,38 @@ def read_state():
     with connect() as connection:
         purchases = [
             normalize_purchase({
-                **json.loads(row["payload"]),
-                **({"preferenceId": row["preference_id"]} if row["preference_id"] else {}),
+                "id": row["id"],
+                "preferenceId": row["product_id"],
+                "date": row["purchase_date"],
+                "retailer": row["retailer"],
+                "packageUnit": row["package_unit"],
+                "packageQuantity": row["package_quantity"],
+                "roundsPerPackage": row["rounds_per_package"],
+                "quantity": row["quantity"],
+                "total": row["total_cents"] / 100,
+                "notes": row["notes"],
+                "brand": row["brand"],
+                "modelPartNumber": row["model_part_number"],
+                "gauge": row["gauge"],
+                "shot": row["shot"],
+                "shotSize": row["shot"],
+                "payload": row["payload_oz"],
+                "loadWeight": row["payload_oz"],
+                "base": row["base"],
+                "length": row["length_in"],
+                "velocity": row["velocity_fps"],
             })
             for row in connection.execute(
-                "SELECT payload, preference_id FROM purchases ORDER BY json_extract(payload, '$.date') DESC"
+                """
+                SELECT pu.id, pu.product_id, pu.purchase_date, pu.retailer,
+                       pu.package_unit, pu.package_quantity, pu.rounds_per_package,
+                       pu.quantity, pu.total_cents, pu.notes,
+                       p.brand, p.model_part_number, p.gauge, p.shot,
+                       p.payload_oz, p.base, p.length_in, p.velocity_fps
+                FROM purchases pu
+                JOIN products p ON p.id = pu.product_id
+                ORDER BY pu.purchase_date DESC, pu.id DESC
+                """
             )
         ]
         setting = connection.execute(
@@ -488,9 +680,25 @@ def read_state():
             )
         ]
         preferences = [
-            {"id": row["id"], **json.loads(row["payload"])}
+            {
+                "id": row["product_id"],
+                "brand": row["brand"],
+                "modelPartNumber": row["model_part_number"],
+                "gauge": row["gauge"],
+                "shot": row["shot"],
+                "payload": row["payload_oz"],
+                "base": row["base"],
+                "length": row["length_in"],
+                "velocity": row["velocity_fps"],
+            }
             for row in connection.execute(
-                "SELECT id, payload FROM preferences ORDER BY position ASC, id ASC"
+                """
+                SELECT pref.product_id, pref.position, p.brand, p.model_part_number,
+                       p.gauge, p.shot, p.payload_oz, p.base, p.length_in, p.velocity_fps
+                FROM preferences pref
+                JOIN products p ON p.id = pref.product_id
+                ORDER BY pref.position ASC, pref.product_id ASC
+                """
             )
         ]
         return {
@@ -548,27 +756,15 @@ def write_state(payload):
     preferences = payload.get("preferences")
     if preferences is not None and not isinstance(preferences, list):
         raise ValueError("preferences must be an array")
+    if preferences is None:
+        preferences = read_state()["preferences"]
+    if checkpoints is None:
+        checkpoints = read_state()["inventoryCheckpoints"]
     with connect() as connection:
-        if checkpoints is None:
-            checkpoints = [
-                dict(row)
-                for row in connection.execute(
-                    "SELECT id, checkpoint_date AS date, cases, source, note "
-                    "FROM inventory_checkpoints ORDER BY checkpoint_date ASC, id ASC"
-                )
-            ]
-        if preferences is None:
-            preferences = [
-                {"id": row["id"], **json.loads(row["payload"])}
-                for row in connection.execute(
-                    "SELECT id, payload FROM preferences ORDER BY position ASC, id ASC"
-                )
-            ]
         normalized_preferences = []
-        preference_ids = set()
+        product_id_by_client_id = {}
         for preference in preferences:
-            preference_id = str(preference.get("id") or uuid.uuid4())
-            preference_ids.add(preference_id)
+            client_id = str(preference.get("id") or uuid.uuid4())
             preference_payload = normalize_load_fields(
                 {key: value for key, value in preference.items() if key != "id"}
             )
@@ -578,45 +774,111 @@ def write_state(payload):
                 raise ValueError("base must be Brass, Steel, Brass Washed, Hybrid Poly, or Aluminum")
             preference_payload.pop("dramEquivalent", None)
             normalized_preferences.append(
-                (preference_id, preference_payload)
+                (client_id, preference_payload)
             )
-        for purchase in purchases:
-            preference_id = str(purchase.get("preferenceId") or "")
-            if not preference_id or preference_id not in preference_ids:
-                raise ValueError("every purchase must reference a preference")
+
         connection.execute("DELETE FROM purchases")
         connection.execute("DELETE FROM preferences")
-        for position, (preference_id, preference_payload) in enumerate(normalized_preferences):
+        connection.execute("DELETE FROM products")
+        for position, (client_id, preference_payload) in enumerate(normalized_preferences):
+            numeric_id = int(client_id) if client_id.isdigit() and int(client_id) > 0 else None
+            product_values = (
+                preference_payload.get("brand", ""),
+                preference_payload.get("modelPartNumber", ""),
+                float(preference_payload["gauge"]),
+                int(preference_payload["shot"]),
+                float(preference_payload["payload"]),
+                str(preference_payload.get("base", "")),
+                float(preference_payload["length"]),
+                int(preference_payload["velocity"]),
+            )
+            if numeric_id is None:
+                cursor = connection.execute(
+                    """
+                    INSERT INTO products
+                        (brand, model_part_number, gauge, shot, payload_oz, base, length_in, velocity_fps)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    product_values,
+                )
+                numeric_id = cursor.lastrowid
+            else:
+                connection.execute(
+                    """
+                    INSERT INTO products
+                        (id, brand, model_part_number, gauge, shot, payload_oz, base, length_in, velocity_fps)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (numeric_id, *product_values),
+                )
+            product_id_by_client_id[client_id] = numeric_id
             connection.execute(
-                "INSERT INTO preferences (id, position, payload) VALUES (?, ?, ?)",
-                (preference_id, position, json.dumps(preference_payload)),
+                "INSERT INTO preferences (product_id, position) VALUES (?, ?)",
+                (numeric_id, position),
             )
         for purchase in purchases:
             purchase = normalize_purchase(purchase)
-            if not purchase.get("id"):
-                raise ValueError("every purchase must have an id")
-            purchase["preferenceId"] = str(purchase["preferenceId"])
-            connection.execute(
-                "INSERT INTO purchases (id, preference_id, payload) VALUES (?, ?, ?)",
-                (purchase["id"], purchase["preferenceId"], json.dumps(purchase)),
+            client_product_id = str(purchase.get("preferenceId") or purchase.get("productId") or "")
+            product_id = product_id_by_client_id.get(client_product_id)
+            if product_id is None:
+                raise ValueError("every purchase must reference a product")
+            package_quantity = int(purchase.get("packageQuantity") or 0)
+            rounds_per_package = int(purchase.get("roundsPerPackage") or 0)
+            total = purchase.get("total")
+            if not purchase.get("date") or package_quantity <= 0 or rounds_per_package <= 0 or total in (None, ""):
+                raise ValueError(f"incomplete purchase: {purchase.get('id')}")
+            numeric_purchase_id = str(purchase.get("id") or "").isdigit()
+            purchase_values = (
+                product_id,
+                str(purchase.get("date")),
+                str(purchase.get("retailer") or purchase.get("source") or ""),
+                str(purchase.get("packageUnit") or ""),
+                package_quantity,
+                rounds_per_package,
+                package_quantity * rounds_per_package,
+                round(float(total) * 100),
+                str(purchase.get("notes") or ""),
             )
+            if numeric_purchase_id:
+                connection.execute(
+                    """
+                    INSERT INTO purchases
+                        (id, product_id, purchase_date, retailer, package_unit, package_quantity,
+                         rounds_per_package, quantity, total_cents, notes)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (int(purchase["id"]), *purchase_values),
+                )
+            else:
+                connection.execute(
+                    """
+                    INSERT INTO purchases
+                        (product_id, purchase_date, retailer, package_unit, package_quantity,
+                         rounds_per_package, quantity, total_cents, notes)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    purchase_values,
+                )
         connection.execute("DELETE FROM inventory_checkpoints")
         for checkpoint in checkpoints:
-            checkpoint_id = checkpoint.get("id") or str(uuid.uuid4())
             checkpoint_date = str(checkpoint.get("date") or checkpoint.get("checkpoint_date") or "")
             if not checkpoint_date:
                 raise ValueError("every inventory checkpoint must have a date")
             cases = max(0, int(checkpoint.get("cases", 0)))
             source = str(checkpoint.get("source") or "confirmed")
             note = str(checkpoint.get("note") or "")
-            connection.execute(
-                """
-                INSERT INTO inventory_checkpoints
-                    (id, checkpoint_date, cases, source, note)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (checkpoint_id, checkpoint_date, cases, source, note),
-            )
+            checkpoint_id = str(checkpoint.get("id") or "")
+            checkpoint_values = (checkpoint_date, cases, source, str(checkpoint.get("note") or ""))
+            if checkpoint_id.isdigit() and int(checkpoint_id) > 0:
+                connection.execute(
+                    "INSERT INTO inventory_checkpoints (id, checkpoint_date, cases, source, note) VALUES (?, ?, ?, ?, ?)",
+                    (int(checkpoint_id), *checkpoint_values),
+                )
+            else:
+                connection.execute(
+                    "INSERT INTO inventory_checkpoints (checkpoint_date, cases, source, note) VALUES (?, ?, ?, ?)",
+                    checkpoint_values,
+                )
         connection.execute(
             "INSERT OR REPLACE INTO settings (key, value) VALUES ('inventoryCases', ?)",
             (str(inventory_cases),),
