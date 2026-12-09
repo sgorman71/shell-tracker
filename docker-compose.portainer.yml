@@ -1,0 +1,33 @@
+x-build: &shell-tracker-build
+  context: .
+  dockerfile: Dockerfile.portainer
+
+services:
+  shell-tracker:
+    build: *shell-tracker-build
+    pull_policy: build
+    container_name: shell-tracker
+    ports:
+      - "${SHELL_TRACKER_HOST_PORT:-8080}:8080"
+    volumes:
+      - /volume2/docker/shell-tracker/data:/app/data
+      - /volume2/docker/shell-tracker/backups:/app/backups:ro
+    environment:
+      SHELL_TRACKER_BACKUP_DIR: /app/backups
+    restart: unless-stopped
+
+  shell-tracker-backup:
+    build: *shell-tracker-build
+    pull_policy: build
+    container_name: shell-tracker-backup
+    depends_on:
+      - shell-tracker
+    command: ["python", "backup.py"]
+    environment:
+      SHELL_TRACKER_BACKUP_DIR: /app/backups
+      SHELL_TRACKER_BACKUP_INTERVAL_SECONDS: "86400"
+      SHELL_TRACKER_BACKUP_RETENTION_DAYS: "5"
+    volumes:
+      - /volume2/docker/shell-tracker/data:/app/data:ro
+      - /volume2/docker/shell-tracker/backups:/app/backups
+    restart: unless-stopped
