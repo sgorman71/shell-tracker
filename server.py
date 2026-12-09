@@ -69,8 +69,8 @@ def normalize_load_fields(load):
     if gauge is not None:
         normalized["gauge"] = gauge
     if shot is not None:
-        normalized["shot"] = int(shot)
-        normalized["shotSize"] = int(shot)
+        normalized["shot"] = shot
+        normalized["shotSize"] = shot
     if payload is not None:
         normalized["payload"] = payload
         normalized["loadWeight"] = payload
@@ -525,7 +525,7 @@ def ensure_seed_product(connection, purchase):
         brand,
         model,
         float(normalized.get("gauge") or 12),
-        int(normalized["shot"]),
+        float(normalized["shot"]),
         float(normalized["payload"]),
         str(normalized.get("base") or ""),
         float(normalized["length"]),
@@ -786,7 +786,7 @@ def write_state(payload):
                 preference_payload.get("brand", ""),
                 preference_payload.get("modelPartNumber", ""),
                 float(preference_payload["gauge"]),
-                int(preference_payload["shot"]),
+                float(preference_payload["shot"]),
                 float(preference_payload["payload"]),
                 str(preference_payload.get("base", "")),
                 float(preference_payload["length"]),
