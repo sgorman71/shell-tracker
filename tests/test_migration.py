@@ -9,6 +9,27 @@ import backup
 import server
 
 
+class NumberParsingTests(unittest.TestCase):
+    def test_units_fractions_and_legacy_fallback(self):
+        for text, expected in [
+            ("1 1/8 OZ", 1.125), ("2\t3 / 4 in", 2.75), ("1⅛oz", 1.125),
+            ("1200 FPS", 1200), ("7½", 7.5), ("1/2", 12), ("1.25", 1.25),
+            ("1\u2003٢/٤", 1.5), ("1 2/3/4", 1234), ("", None),
+        ]:
+            with self.subTest(text=text):
+                actual = server.parse_mixed_number(text)
+                self.assertEqual(actual, expected)
+                self.assertIs(type(actual), type(expected))
+
+    def test_long_whitespace_and_aliases(self):
+        gap = " " * 20000
+        self.assertEqual(server.parse_mixed_number("1" + gap + "1 / 8" + gap + "oz"), 1.125)
+        self.assertEqual(server.parse_mixed_number("7" + gap + "x"), 7)
+        row = server.normalize_load_fields({"loadWeight": "1 1/8 oz", "shotSize": "7½"})
+        self.assertEqual(row["payload"], 1.125)
+        self.assertEqual(row["shot"], 7.5)
+
+
 class MigrationTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
