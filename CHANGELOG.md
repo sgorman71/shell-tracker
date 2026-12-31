@@ -4,6 +4,10 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
+### Security
+
+- Parse measurement suffixes and mixed fractions without backtracking through long whitespace sequences.
+
 ## [1.2.0] — Pending release
 
 - Removed the private seed file from Docker builds and added migration and backup checks.
