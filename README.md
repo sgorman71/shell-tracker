@@ -209,3 +209,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [RELEASE_PROCESS.md](RELEASE_PROCESS.md) fo
 ## License
 
 The [Personal Use License](LICENSE.md) covers the original project materials. Third-party rights remain with their owners.
+
+## Managed deployment
+
+The delivery workflow builds a Linux AMD64 image for each main commit. It runs the migration tests and a disposable backup before publishing to `ghcr.io/sgorman71/shell-tracker`. A successful mainline revision updates both managed services to one registry digest in the private deployment repository. Local builds remain supported. The backup service overrides the web health check. Test with disposable data and keep the production database outside the build context.

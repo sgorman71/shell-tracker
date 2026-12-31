@@ -1,0 +1,44 @@
+name: Validate and publish
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  revisions:
+    runs-on: ubuntu-24.04
+    outputs:
+      items: ${{ steps.list.outputs.items }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: list
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            python3 scripts/commits.py "$BEFORE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "items=[{\"sha\":\"$GITHUB_SHA\",\"promote\":false}]" >> "$GITHUB_OUTPUT"
+          fi
+
+  candidate:
+    needs: revisions
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.revisions.outputs.items) }}
+    uses: ./.github/workflows/candidate.yml
+    with:
+      revision: ${{ matrix.sha }}
+      promote: ${{ matrix.promote }}
+    permissions:
+      contents: read
+      packages: write
+    secrets:
+      deployment_token: ${{ secrets.DEPLOYMENT_TOKEN }}
