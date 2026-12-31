@@ -12,6 +12,7 @@ This process does not change the current application version or rewrite existing
 1. Confirm the working tree is clean and the intended change is merged into `main`.
 2. Run the repository checks:
    - `python3 -m py_compile server.py backup.py`
+   - `python3 -m unittest discover -s tests`
    - `docker compose config --quiet`
 3. Review `CHANGELOG.md` and move completed `Unreleased` entries into a dated release section.
 4. Confirm that `data/`, `.env`, migration backups, and generated caches remain excluded from commits.
@@ -31,11 +32,11 @@ Do not change application version metadata merely to create a repository tag. Do
 
 ## Publishing a release
 
-After the release commit passes the checks:
+After explicit publication approval and successful release checks:
 
 ```sh
 git tag -a vMAJOR.MINOR.PATCH -m "Shell Tracker vMAJOR.MINOR.PATCH"
-git push origin main --follow-tags
+git push origin refs/tags/vMAJOR.MINOR.PATCH
 ```
 
 Create the GitHub Release from that tag and use the matching changelog section as its notes. Include any data migration, backup, Docker, or configuration instructions.

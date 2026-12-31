@@ -15,7 +15,7 @@ DATA_DIR = Path(os.environ.get("SHELL_TRACKER_DATA_DIR", ROOT / "data"))
 DB_PATH = DATA_DIR / "shell_tracker.sqlite3"
 SEED_PATH = ROOT / "migration-backup.json"
 PORT = int(os.environ.get("PORT", "8080"))
-CURRENT_SCHEMA_VERSION = 13
+CURRENT_SCHEMA_VERSION = 14
 ALLOWED_GAUGES = (0.41, 12, 20, 28)
 ALLOWED_BASES = ("Brass", "Steel", "Brass Washed", "Hybrid Poly", "Aluminum")
 BACKUP_DIR = Path(os.environ.get("SHELL_TRACKER_BACKUP_DIR", ROOT / "backups"))
@@ -69,8 +69,8 @@ def normalize_load_fields(load):
     if gauge is not None:
         normalized["gauge"] = gauge
     if shot is not None:
-        normalized["shot"] = int(shot)
-        normalized["shotSize"] = int(shot)
+        normalized["shot"] = shot
+        normalized["shotSize"] = shot
     if payload is not None:
         normalized["payload"] = payload
         normalized["loadWeight"] = payload
@@ -89,6 +89,13 @@ def normalize_purchase(purchase):
     if not normalized.get("retailer") and normalized.get("source"):
         normalized["retailer"] = normalized["source"]
     return normalized
+
+
+def validate_shot(value):
+    shot = parse_mixed_number(value)
+    if shot is None or shot <= 0 or not float(shot * 2).is_integer():
+        raise ValueError("shot must be a positive number in 0.5 increments")
+    return shot
 
 
 def connect():
@@ -462,6 +469,80 @@ def migration_013_normalize_products_and_purchases(connection):
     connection.execute("ALTER TABLE inventory_checkpoints_v13 RENAME TO inventory_checkpoints")
 
 
+def migration_014_allow_half_shot_sizes(connection):
+    # Include the replacement tables in the same transaction as their data.
+    if not connection.in_transaction:
+        connection.execute("BEGIN IMMEDIATE")
+    connection.execute(
+        """
+        CREATE TABLE products_v14 (
+            id INTEGER PRIMARY KEY,
+            brand TEXT NOT NULL,
+            model_part_number TEXT NOT NULL,
+            gauge REAL NOT NULL,
+            shot REAL NOT NULL,
+            payload_oz REAL NOT NULL,
+            base TEXT NOT NULL,
+            length_in REAL NOT NULL,
+            velocity_fps INTEGER NOT NULL,
+            UNIQUE (brand, model_part_number)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE preferences_v14 (
+            product_id INTEGER PRIMARY KEY REFERENCES products_v14(id),
+            position INTEGER NOT NULL UNIQUE
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE purchases_v14 (
+            id INTEGER PRIMARY KEY,
+            product_id INTEGER NOT NULL REFERENCES products_v14(id),
+            purchase_date TEXT NOT NULL,
+            retailer TEXT NOT NULL,
+            package_unit TEXT NOT NULL,
+            package_quantity INTEGER NOT NULL,
+            rounds_per_package INTEGER NOT NULL,
+            quantity INTEGER NOT NULL,
+            total_cents INTEGER NOT NULL,
+            notes TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO products_v14
+            (id, brand, model_part_number, gauge, shot, payload_oz, base, length_in, velocity_fps)
+        SELECT id, brand, model_part_number, gauge, CAST(shot AS REAL), payload_oz,
+               base, length_in, velocity_fps
+        FROM products
+        """
+    )
+    connection.execute(
+        "INSERT INTO preferences_v14 (product_id, position) SELECT product_id, position FROM preferences"
+    )
+    connection.execute(
+        """
+        INSERT INTO purchases_v14
+            (id, product_id, purchase_date, retailer, package_unit, package_quantity,
+             rounds_per_package, quantity, total_cents, notes)
+        SELECT id, product_id, purchase_date, retailer, package_unit, package_quantity,
+               rounds_per_package, quantity, total_cents, notes
+        FROM purchases
+        """
+    )
+    connection.execute("DROP TABLE purchases")
+    connection.execute("DROP TABLE preferences")
+    connection.execute("DROP TABLE products")
+    connection.execute("ALTER TABLE products_v14 RENAME TO products")
+    connection.execute("ALTER TABLE preferences_v14 RENAME TO preferences")
+    connection.execute("ALTER TABLE purchases_v14 RENAME TO purchases")
+
+
 MIGRATIONS = (
     (1, migration_001_create_base_tables),
     (2, migration_002_normalize_retailers),
@@ -476,6 +557,7 @@ MIGRATIONS = (
     (11, migration_011_validate_gauge_values),
     (12, migration_012_add_profile_bases),
     (13, migration_013_normalize_products_and_purchases),
+    (14, migration_014_allow_half_shot_sizes),
 )
 
 
@@ -525,7 +607,7 @@ def ensure_seed_product(connection, purchase):
         brand,
         model,
         float(normalized.get("gauge") or 12),
-        int(normalized["shot"]),
+        float(normalized["shot"]),
         float(normalized["payload"]),
         str(normalized.get("base") or ""),
         float(normalized["length"]),
@@ -647,8 +729,8 @@ def read_state():
                 "brand": row["brand"],
                 "modelPartNumber": row["model_part_number"],
                 "gauge": row["gauge"],
-                "shot": row["shot"],
-                "shotSize": row["shot"],
+                "shot": parse_mixed_number(row["shot"]),
+                "shotSize": parse_mixed_number(row["shot"]),
                 "payload": row["payload_oz"],
                 "loadWeight": row["payload_oz"],
                 "base": row["base"],
@@ -685,7 +767,7 @@ def read_state():
                 "brand": row["brand"],
                 "modelPartNumber": row["model_part_number"],
                 "gauge": row["gauge"],
-                "shot": row["shot"],
+                "shot": parse_mixed_number(row["shot"]),
                 "payload": row["payload_oz"],
                 "base": row["base"],
                 "length": row["length_in"],
@@ -770,6 +852,7 @@ def write_state(payload):
             )
             if float(preference_payload.get("gauge")) not in ALLOWED_GAUGES:
                 raise ValueError("gauge must be .410, 12, 20, or 28")
+            preference_payload["shot"] = validate_shot(preference_payload.get("shot"))
             if preference_payload.get("base", "") and preference_payload.get("base") not in ALLOWED_BASES:
                 raise ValueError("base must be Brass, Steel, Brass Washed, Hybrid Poly, or Aluminum")
             preference_payload.pop("dramEquivalent", None)
@@ -786,7 +869,7 @@ def write_state(payload):
                 preference_payload.get("brand", ""),
                 preference_payload.get("modelPartNumber", ""),
                 float(preference_payload["gauge"]),
-                int(preference_payload["shot"]),
+                float(preference_payload["shot"]),
                 float(preference_payload["payload"]),
                 str(preference_payload.get("base", "")),
                 float(preference_payload["length"]),

@@ -1,8 +1,5 @@
-.git
-.codex
-.agents
-.aws
-*.tar.gz
-Dockerfile
-docker-compose.yml
-README.md
+**
+!server.py
+!backup.py
+!dist/
+!dist/**

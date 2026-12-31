@@ -2,15 +2,13 @@
 
 All notable changes to Shell Tracker are recorded here.
 
-## [1.1.0] — 2026-10-08
-
-- Replaced browser-only purchase storage with a SQLite backend served by the Docker container.
-- Added a persistent `data/` volume so multiple browsers on the same machine share the tracker state.
-- Added first-start seeding from the local migration backup.
-- Removed the unused sidebar instruction card.
-
 ## Unreleased
 
+## [1.2.0] — Pending release
+
+- Removed the private seed file from Docker builds and added migration and backup checks.
+
+- Changed Product shot sizes from whole integers to positive numeric values in `.5` increments, including schema migration 14, application validation, and the Profile form.
 - Normalized the SQLite schema into integer-keyed Products, ordered Product Preferences, and Purchases with a direct Product foreign key. Canonical load attributes now live once on Products, purchase totals are stored as cents, and the database no longer stores JSON payload columns or domain-rule CHECK constraints.
 - Reconnected UI edit, delete, profile-order, and purchase-profile actions to integer database IDs by normalizing comparisons between SQLite responses and HTML control attributes.
 - Added a Bass Pro Shops search option to the model-number search menu on Profiles, using Bass Pro's current search route.
@@ -42,6 +40,13 @@ All notable changes to Shell Tracker are recorded here.
 - Switched the shared SQLite deployment from WAL to the rollback journal to avoid cross-container journal-lock errors with the backup worker.
 - Added case-level consumption checkpoints with monthly estimated historical inventory rows.
 - Replaced the inventory dropdown with a Record consumption dialog that records checkpoint date and cases remaining.
+
+## [1.1.0] — 2026-10-08
+
+- Replaced browser-only purchase storage with a SQLite backend served by the Docker container.
+- Added a persistent `data/` volume so multiple browsers on the same machine share the tracker state.
+- Added first-start seeding from the local migration backup.
+- Removed the unused sidebar instruction card.
 
 ## [1.0.0] — 2026-10-08
 

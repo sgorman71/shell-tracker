@@ -4,3 +4,6 @@
 migration-backup.json
 data/
 __pycache__/
+
+backups/
+*.sqlite3*

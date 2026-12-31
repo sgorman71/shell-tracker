@@ -2,7 +2,7 @@
 
 Personal 12-gauge clay-sports ammunition tracker for purchases, inventory, cost, and consumption analysis.
 
-Version: **1.1.0**
+Version **1.2.0** (pending release)
 
 See [BACKLOG.md](BACKLOG.md) for planned work and the current priority list.
 
@@ -22,7 +22,7 @@ See [BACKLOG.md](BACKLOG.md) for planned work and the current priority list.
 - Shows purchase profile order, load, model/part number, specifications, retailer, compact package quantity, totals, and unit cost in separate Purchases columns.
 - Supports case-level consumption checkpoints with monthly historical estimates.
 - Includes a dark-mode interface with coordinated contrast for forms, chart tooltips, and summary pills.
-- Creates daily SQLite and JSON backups in `/Users/seangorman/Documents/DockerBackups/shottracker`, retaining the five most recent backup dates.
+- Creates daily SQLite and JSON snapshots and keeps the last five calendar days of backups.
 - Shows backup status in the Overview page; a backup is considered stale after 24 hours.
 
 The application uses a small Python HTTP server with SQLite. Purchase data and inventory settings are stored in `data/shell_tracker.sqlite3`, which is mounted outside the container so every browser connecting to the same Docker service sees the same records. The browser only stores presentation preferences such as the theme.
@@ -33,7 +33,7 @@ Shell Tracker is designed as a low-friction personal inventory and price-analysi
 
 - **Overview** is the read-first dashboard. It answers how much has been spent, how many rounds have been consumed, how many cases remain, how pricing is changing, and how consumption is trending. The charts are explanatory rather than data-entry surfaces; hover or keyboard focus reveals the exact value behind a point or bar.
 - **Purchases** is the factual acquisition ledger. Each row represents a purchase event and keeps the reusable `Profile #` link separate from the purchased `Load`, `Model`, `Specs`, retailer, package amount and size, rounds, total, and unit cost. Costs are entered and displayed with exactly two decimal places. Edit and delete actions stay with the row so corrections can be made without re-entering the record.
-- **Profiles** is the ordered load catalog. It captures each reusable ammunition load and its model or part number once, keeps the user's logical order, and supplies the required relationship when a purchase is entered. Gauge is restricted to `.410`, `12`, `20`, or `28`; Base is restricted to Brass, Steel, Brass Washed, Hybrid Poly, or Aluminum; shot and velocity are stored as whole numbers; payload and shell length use controlled choices. Shot is displayed with a `#` prefix and velocity is displayed as `FPS`. Clicking a model or part number opens targeted search links for TargetSportsUSA, MidwayUSA, Bass Pro Shops, and Google.
+- **Profiles** is the ordered load catalog. It captures each reusable ammunition load and its model or part number once, keeps the user's logical order, and supplies the required relationship when a purchase is entered. Gauge is restricted to `.410`, `12`, `20`, or `28`; Base is restricted to Brass, Steel, Brass Washed, Hybrid Poly, or Aluminum; shot sizes are positive numeric values in `.5` increments; velocity is stored as a whole number; payload and shell length use controlled choices. Shot is displayed with a `#` prefix and velocity is displayed as `FPS`. Clicking a model or part number opens targeted search links for TargetSportsUSA, MidwayUSA, Bass Pro Shops, and Google.
 - **Record consumption** is the only inventory-adjustment workflow. A checkpoint records the number of cases physically remaining on a date. Purchases add inventory; checkpoints change the observed inventory level; consumed rounds are calculated from the difference rather than from manual shot-by-shot logging.
 - **Dark mode** is the default visual direction for long-running use. Text, form controls, chart tooltips, summary pills, dialogs, and status indicators use coordinated contrast so the interface remains readable without excessive brightness.
 
@@ -132,7 +132,7 @@ Build and start the container:
 docker compose up -d --build
 ```
 
-The Compose stack includes a `shell-tracker-backup` companion container. It takes a backup immediately when started and then once per day. Backups are written to `/Users/seangorman/Documents/DockerBackups/shottracker` through the bind mount and are retained for five days. To use another host folder, set `SHOT_TRACKER_BACKUP_DIR` before starting Compose.
+The backup companion runs at startup and daily thereafter. Set `SHOT_TRACKER_BACKUP_DIR` to a writable host directory before starting Compose. The default is `../../DockerBackups/shottracker`. The app mounts this directory read-only. Keep the service on a trusted network because it has no built-in authentication.
 
 Open [http://localhost:8080](http://localhost:8080).
 
@@ -151,11 +151,11 @@ docker compose down
 
 The container is named `shell-tracker` and maps host port `8080` to the application server. SQLite data is persisted in the local `data/` directory through the Compose volume.
 
-The first container start seeds the database from the local `migration-backup.json`. Once `data/shell_tracker.sqlite3` exists, that database is authoritative and the seed file is not re-applied.
+A clean image includes no personal purchase data. Import a JSON export through the app if needed. Before upgrading, stop writes and preserve a verified SQLite backup. Check for schema 14 at `/healthz` after startup.
 
 ### Using the tracker
 
-1. Open **Profiles** and add or confirm the reusable load, including brand, model or part number, numeric gauge, numeric shot, payload, Base, controlled shell-length choices, and whole-number velocity in FPS. Move rows up or down to establish the profile order.
+1. Open **Profiles** and add or confirm the reusable load, including brand, model or part number, numeric gauge, numeric shot size in `.5` increments, payload, Base, controlled shell-length choices, and whole-number velocity in FPS. Move rows up or down to establish the profile order.
 2. Select **Add purchase** or edit an existing purchase, then choose the matching profile. The selected profile supplies the load identity and specifications; the purchase form does not ask you to repeat brand, product, shot, payload, length, or velocity.
 3. Enter only the purchase-specific facts: package type, package quantity, rounds per package, total paid, date, retailer, and notes.
 4. Review the Purchases table. `Profile #`, `Load`, `Model`, and `Specs` are intentionally separate so the reusable profile identity is not confused with purchase-specific details. Packages are shown compactly as amount by package size, for example `2 X 250`.
@@ -170,7 +170,7 @@ The local API has no authentication layer. Keep port `8080` restricted to the ma
 
 ## GitHub hosting limitation
 
-The repository is intentionally private because it is associated with personal purchase history and local infrastructure. GitHub Pages is not enabled for this private repository’s current plan, and Pages would only publish the static frontend anyway; it would not include the Python API, SQLite database, or backup service. Docker is the supported deployment for the working application and shared data.
+The public repository contains application code. GitHub Pages cannot run the Python server or persist SQLite data.
 
 If the repository or Pages site is public, do not put private purchase backups, receipts, addresses, or other personal information into the repository. The included `.gitignore` excludes the local migration backup.
 
@@ -178,15 +178,15 @@ If the repository or Pages site is public, do not put private purchase backups, 
 
 Use the app's **Export data** button to save a JSON backup. Use **Import data** to restore it into the SQLite database through the Docker app.
 
-The current local migration backup is stored at `migration-backup.json` for local recovery only. It is ignored by Git, but is copied into the local Docker image as a first-start seed. The SQLite database itself is ignored by Git and remains in `data/`.
+Direct Python runs can load a local `migration-backup.json` when no purchases exist. Keep this optional file outside the image and remove it after import.
 
-The backup companion writes `shell_tracker-YYYY-MM-DD.sqlite3`, `shell_tracker-YYYY-MM-DD.json`, and `shell_tracker-backup-status.json` to `/Users/seangorman/Documents/DockerBackups/shottracker`. The Overview page reads the status file through `/api/backup-status` and reports the latest successful snapshot as current for 24 hours. To recover, stop the stack, preserve the existing `data/` directory, restore a selected SQLite snapshot to `data/shell_tracker.sqlite3`, remove stale `-wal`/`-shm` sidecars if present, and restart the stack. The JSON snapshot can instead be restored through **Import data**.
+The backup companion writes `shell_tracker-YYYY-MM-DD.sqlite3`, `shell_tracker-YYYY-MM-DD.json`, and `shell_tracker-backup-status.json` to the configured backup directory. The Overview page reads the status file through `/api/backup-status` and reports the latest successful snapshot as current for 24 hours. To recover, stop the stack, preserve the existing `data/` directory, restore a selected SQLite snapshot to `data/shell_tracker.sqlite3`, remove stale `-wal`/`-shm` sidecars if present, and restart the stack. Only the dated JSON snapshot contains restorable data. Never import the backup status file. Restore the dated snapshot through **Import data**.
 
-The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. Migration 5 adds the purchase-to-profile foreign-key relationship and reconciles legacy purchases. Migration 6 removes the retired Dram Equivalent field from existing purchase and profile payloads. Migration 7 normalizes gauge, shot, payload, length, and velocity values in existing records. Migration 8 rounds stored purchase totals to cents. Migration 9 makes the linked profile authoritative for each purchase's load identity and removes stale legacy product labels. Migration 10 makes the purchase profile foreign key required at the database level. Migration 11 validates gauge values in the application migration path. Migration 12 adds the controlled Base field to profiles and linked purchases. Migration 13 normalizes the data model into integer-keyed Products, ordered Product Preferences, and Purchases with a direct Product foreign key; it also stores purchase totals in cents and removes the legacy JSON payload columns. The current schema version is included in `/healthz`.
+The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. Migration 5 adds the purchase-to-profile foreign-key relationship and reconciles legacy purchases. Migration 6 removes the retired Dram Equivalent field from existing purchase and profile payloads. Migration 7 normalizes gauge, shot, payload, length, and velocity values in existing records. Migration 8 rounds stored purchase totals to cents. Migration 9 makes the linked profile authoritative for each purchase's load identity and removes stale legacy product labels. Migration 10 makes the purchase profile foreign key required at the database level. Migration 11 validates gauge values in the application migration path. Migration 12 adds the controlled Base field to profiles and linked purchases. Migration 13 normalizes the data model into integer-keyed Products, ordered Product Preferences, and Purchases with a direct Product foreign key; it also stores purchase totals in cents and removes the legacy JSON payload columns. Migration 14 changes Product shot sizes to numeric values so half-step sizes such as `7.5` are preserved. The current schema version is included in `/healthz`.
 
 ## Development checks
 
-Validate the embedded JavaScript before committing:
+Run `python3 -m py_compile server.py backup.py` and `python3 -m unittest discover -s tests`. Validate the embedded JavaScript before committing:
 
 ```sh
 node -e 'const fs=require("fs"); const h=fs.readFileSync("dist/index.html","utf8"); const a=h.indexOf("<script>")+8; const b=h.lastIndexOf("</script>"); new Function(h.slice(a,b)); console.log("html/js syntax ok")'
@@ -204,13 +204,8 @@ docker compose down
 
 ## Versioning
 
-Releases use semantic version tags. The current release is tagged `v1.1.0`; see [CHANGELOG.md](CHANGELOG.md) for the release contents.
+See [CHANGELOG.md](CHANGELOG.md) and [RELEASE_PROCESS.md](RELEASE_PROCESS.md) for version history and release checks.
 
-For the next release:
+## License
 
-```sh
-git add .
-git commit -m "Release v1.1.0"
-git tag -a v1.1.0 -m "Shell Tracker v1.1.0"
-git push origin main --follow-tags
-```
+The [Personal Use License](LICENSE.md) covers the original project materials. Third-party rights remain with their owners.

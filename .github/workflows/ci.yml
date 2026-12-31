@@ -19,3 +19,11 @@ jobs:
         run: python -m py_compile server.py backup.py
       - name: Validate Compose configuration
         run: docker compose config --quiet
+      - name: Test migrations and snapshots
+        run: python -m unittest discover -s tests
+      - name: Smoke test a clean image
+        run: |
+          docker build -t shell-test .
+          docker run -d --name shell-check -p 127.0.0.1:8080:8080 shell-test
+          curl -fsS --retry 10 --retry-connrefused http://localhost:8080/healthz | python -c 'import json,sys; assert json.load(sys.stdin)["schema_version"] == 14'
+          docker exec shell-check test ! -f /app/migration-backup.json
