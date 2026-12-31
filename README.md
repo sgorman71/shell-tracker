@@ -2,6 +2,12 @@
 
 Personal 12-gauge clay-sports ammunition tracker for purchases, inventory, cost, and consumption analysis.
 
+<p align="center">
+  <a href="https://github.com/sgorman71/shell-tracker/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/sgorman71/shell-tracker/ci.yml?branch=main&amp;label=CI"></a>
+  <a href="https://github.com/sgorman71/shell-tracker/pkgs/container/shell-tracker"><img alt="image GHCR" src="https://img.shields.io/badge/image-GHCR-007ec6"></a>
+  <a href="LICENSE.md"><img alt="license Personal Use" src="https://img.shields.io/badge/license-Personal%20Use-5555aa"></a>
+</p>
+
 Version **1.2.0** (pending release)
 
 See [BACKLOG.md](BACKLOG.md) for planned work and the current priority list.
