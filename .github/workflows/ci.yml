@@ -11,8 +11,8 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Compile Python sources
@@ -25,5 +25,5 @@ jobs:
         run: |
           docker build -t shell-test .
           docker run -d --name shell-check -p 127.0.0.1:8080:8080 shell-test
-          curl -fsS --retry 10 --retry-connrefused http://localhost:8080/healthz | python -c 'import json,sys; assert json.load(sys.stdin)["schema_version"] == 14'
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --max-time 3 http://localhost:8080/healthz | python -c 'import json,sys; assert json.load(sys.stdin)["schema_version"] == 14'
           docker exec shell-check test ! -f /app/migration-backup.json
