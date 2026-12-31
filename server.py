@@ -40,7 +40,11 @@ def parse_mixed_number(value):
         return None
     if isinstance(value, (int, float)):
         return int(value) if float(value).is_integer() else float(value)
-    text = re.sub(r"\s*(?:oz|in|fps)\s*$", "", str(value).strip().lower())
+    text = str(value).strip().lower()
+    for unit in ("oz", "in", "fps"):
+        if text.endswith(unit):
+            text = text[:-len(unit)].rstrip()
+            break
     for character, fraction in UNICODE_FRACTIONS.items():
         if character in text:
             whole = text.replace(character, "").strip()
@@ -48,9 +52,11 @@ def parse_mixed_number(value):
             whole_value = float(match.group(0)) if match else 0
             total = whole_value + fraction
             return int(total) if total.is_integer() else total
-    match = re.fullmatch(r"(\d+)\s+(\d+)\s*/\s*(\d+)", text)
-    if match:
-        total = int(match.group(1)) + int(match.group(2)) / int(match.group(3))
+    left, slash, right = text.partition("/")
+    parts = left.rstrip().split(maxsplit=1)
+    denominator = right.strip()
+    if slash and len(parts) == 2 and all(part.isdecimal() for part in (*parts, denominator)):
+        total = int(parts[0]) + int(parts[1]) / int(denominator)
         return int(total) if total.is_integer() else total
     cleaned = re.sub(r"[^0-9.\-]", "", text)
     if not cleaned or cleaned in {".", "-"}:
