@@ -37,15 +37,19 @@ def rows(path):
 
 
 def verify(source, paired, root):
-    if not source.is_file() or any(Path(str(source) + suffix).exists()
-                                   for suffix in ("-wal", "-journal", "-shm")):
+    snapshot_path = source.resolve()
+    if not snapshot_path.is_file() or any(
+        Path(str(path) + suffix).exists()
+        for path in {source, snapshot_path}
+        for suffix in ("-wal", "-journal", "-shm")
+    ):
         raise VerificationError("supply a standalone SQLite snapshot without sidecars")
     for module in (server, backup):
         module.DATA_DIR = root
         module.DB_PATH = root / "copy.sqlite3"
         module.BACKUP_DIR = root / "backups"
     server.SEED_PATH = root / "absent.json"
-    shutil.copyfile(source, server.DB_PATH)
+    shutil.copyfile(snapshot_path, server.DB_PATH)
     before = rows(server.DB_PATH)
     server.initialize()
     if rows(server.DB_PATH) != before:

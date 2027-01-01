@@ -31,12 +31,12 @@ class VerifyBackupTests(unittest.TestCase):
                 db.execute("INSERT INTO inventory_checkpoints VALUES (7,'2026-01-02',2,'confirmed','')")
             self.state = server.read_state()
 
-    def check_cli(self, expected, *args):
+    def check_cli(self, expected, *args, source=None):
         before = self.source.read_bytes()
         forbidden = self.root / "unused"
         result = subprocess.run(
             [sys.executable, str(Path(server.__file__).parent / "scripts/verify-backup.py"),
-             str(self.source), *args],
+             str(source or self.source), *args],
             env=dict(os.environ, SHELL_TRACKER_DATA_DIR=str(forbidden),
                      SHELL_TRACKER_BACKUP_DIR=str(forbidden)),
             text=True, capture_output=True,
@@ -55,6 +55,20 @@ class VerifyBackupTests(unittest.TestCase):
         self.assertIn("paired JSON restore differed", self.check_cli(1, "--json", paired))
         paired.write_text("{}")
         self.assertIn("incomplete", self.check_cli(1, "--json", paired))
+
+    def test_link_checks_snapshot_and_alias_sidecars(self):
+        alias = self.root / "alias.sqlite3"
+        alias.symlink_to(self.source.name)
+        self.check_cli(0, source=alias)
+        for path in (self.source, alias):
+            for suffix in ("-wal", "-journal", "-shm"):
+                with self.subTest(path=path.name, suffix=suffix):
+                    sidecar = Path(str(path) + suffix)
+                    sidecar.touch()
+                    try:
+                        self.assertIn("without sidecars", self.check_cli(1, source=alias))
+                    finally:
+                        sidecar.unlink()
 
     def test_rejects_broken_relationship(self):
         with closing(sqlite3.connect(self.source)) as db, db:

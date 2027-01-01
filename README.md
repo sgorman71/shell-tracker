@@ -198,7 +198,7 @@ Run the verifier against a completed, standalone SQLite backup from the current 
 python3 scripts/verify-backup.py /path/to/snapshot.sqlite3 --json /path/to/snapshot.json
 ```
 
-The command copies the database into temporary storage, checks integrity and foreign keys, and verifies that startup preserves rows. It runs the backup worker and compares the restored SQLite and JSON data with the source. Each JSON restore uses a fresh database, so migration timestamps are excluded from that comparison. The command also checks the supplied JSON when present. A nonzero exit indicates a failed check. Use a completed backup without SQLite sidecars. Never run this check against a live database.
+The command copies the database into temporary storage, checks integrity and foreign keys, and verifies that startup preserves rows. It runs the backup worker and compares the restored SQLite and JSON data with the source. Each JSON restore uses a fresh database, so migration timestamps are excluded from that comparison. The command also checks the supplied JSON when present. A nonzero exit indicates a failed check. Use a completed backup without SQLite sidecars. For symbolic links, the verifier checks for WAL, journal and shared-memory files beside both the link and its target. Never run this check against a live database.
 
 ## Development checks
 

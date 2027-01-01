@@ -4,7 +4,7 @@ All notable changes to Shell Tracker are recorded here.
 
 ## Unreleased
 
-- Add an offline check for SQLite and JSON backup restores using temporary databases.
+- Add an offline check for SQLite and JSON backup restores using temporary databases. Reject SQLite sidecars beside a symbolic link or its target.
 
 - Build and test one AMD64 image for the web and backup services. Promote both image references together.
 
