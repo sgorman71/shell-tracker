@@ -190,6 +190,16 @@ The backup companion writes `shell_tracker-YYYY-MM-DD.sqlite3`, `shell_tracker-Y
 
 The server runs ordered, transactional migrations at startup and records applied migrations in `schema_metadata`. Existing databases are migrated without reseeding or replacing purchase records. Migration 5 adds the purchase-to-profile foreign-key relationship and reconciles legacy purchases. Migration 6 removes the retired Dram Equivalent field from existing purchase and profile payloads. Migration 7 normalizes gauge, shot, payload, length, and velocity values in existing records. Migration 8 rounds stored purchase totals to cents. Migration 9 makes the linked profile authoritative for each purchase's load identity and removes stale legacy product labels. Migration 10 makes the purchase profile foreign key required at the database level. Migration 11 validates gauge values in the application migration path. Migration 12 adds the controlled Base field to profiles and linked purchases. Migration 13 normalizes the data model into integer-keyed Products, ordered Product Preferences, and Purchases with a direct Product foreign key; it also stores purchase totals in cents and removes the legacy JSON payload columns. Migration 14 changes Product shot sizes to numeric values so half-step sizes such as `7.5` are preserved. The current schema version is included in `/healthz`.
 
+### Verify a snapshot offline
+
+Run the verifier against a completed, standalone SQLite backup from the current schema. Keep both files outside the checkout. Omit `--json` if you only have the SQLite snapshot.
+
+```sh
+python3 scripts/verify-backup.py /path/to/snapshot.sqlite3 --json /path/to/snapshot.json
+```
+
+The command copies the database into temporary storage, checks integrity and foreign keys, and verifies that startup preserves rows. It runs the backup worker and compares the restored SQLite and JSON data with the source. Each JSON restore uses a fresh database, so migration timestamps are excluded from that comparison. The command also checks the supplied JSON when present. A nonzero exit indicates a failed check. Use a completed backup without SQLite sidecars. For symbolic links, the verifier checks for WAL, journal and shared-memory files beside both the link and its target. Never run this check against a live database.
+
 ## Development checks
 
 Run `python3 -m py_compile server.py backup.py` and `python3 -m unittest discover -s tests`. Validate the embedded JavaScript before committing:
